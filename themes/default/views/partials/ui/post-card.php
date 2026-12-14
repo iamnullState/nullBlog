@@ -1,0 +1,98 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Core\Hooks;
+use App\Core\View;
+
+/** @var array<string, mixed> $post */
+$post = $post ?? [];
+$slug = (string) ($post['slug'] ?? '');
+$title = (string) ($post['title'] ?? 'Untitled');
+$subject = (string) ($post['subject'] ?? '');
+$rawSub = trim(strip_tags((string) ($post['sub_content'] ?? $post['excerpt'] ?? '')));
+$subContent = $rawSub;
+if ($subContent === '' && !empty($post['content'] ?? $post['body'] ?? '')) {
+    $plain = trim(strip_tags((string) ($post['content'] ?? $post['body'])));
+    $subContent = mb_strlen($plain) > 180 ? mb_substr($plain, 0, 177) . '...' : $plain;
+}
+$timestamp = (string) ($post['timestamp_24h'] ?? $post['published_at'] ?? $post['created_at'] ?? '');
+$category = is_array($post['category'] ?? null) ? $post['category'] : null;
+$featuredMedia = is_array($post['featured_media'] ?? null) ? $post['featured_media'] : null;
+$tags = is_array($post['tags'] ?? null) ? $post['tags'] : [];
+?>
+<article class="card post-card">
+    <?php if ($featuredMedia !== null && !empty($featuredMedia['relative_path'])): ?>
+        <?php $mediaAlt = (string) ($featuredMedia['alt_text'] ?? $title); ?>
+        <figure class="post-thumb-btn">
+            <button
+                type="button"
+                class="post-thumb-trigger"
+                data-lightbox-src="<?= View::e((string) $featuredMedia['relative_path']) ?>"
+                data-lightbox-alt="<?= View::e($mediaAlt) ?>"
+                aria-label="Expand image: <?= View::e($mediaAlt) ?>"
+            >
+                <img
+                    class="post-thumb"
+                    src="<?= View::e((string) $featuredMedia['relative_path']) ?>"
+                    alt="<?= View::e($mediaAlt) ?>"
+                    loading="lazy"
+                >
+            </button>
+        </figure>
+    <?php endif; ?>
+
+    <header>
+        <h2 class="post-card-title">
+            <a href="/posts/<?= View::e($slug) ?>"><?= View::e($title) ?></a>
+        </h2>
+
+        <?php if ($subject !== ''): ?>
+            <p class="post-meta" style="margin-bottom: 0.35rem;"><strong><?= View::e($subject) ?></strong></p>
+        <?php endif; ?>
+
+        <?php if (!empty($post['author'])): ?>
+            <p class="post-meta">
+                <span>by <?= View::e($post['author']) ?></span>
+                <?php Hooks::doAction('post.card.meta', $post); ?>
+            </p>
+        <?php endif; ?>
+    </header>
+
+    <?php if ($subContent !== ''): ?>
+        <p class="post-excerpt"><?= View::e($subContent) ?></p>
+    <?php endif; ?>
+
+    <p class="post-card-readmore">
+        <a class="read-more" href="/posts/<?= View::e($slug) ?>">Read more <span class="sr-only">about <?= View::e($title) ?></span>&rarr;</a>
+    </p>
+
+    <footer class="post-card-footer">
+        <?php if ($timestamp !== ''): ?>
+            <time class="post-card-time" datetime="<?= View::e($timestamp) ?>"><?= View::e($timestamp) ?></time>
+        <?php endif; ?>
+
+        <?php if ($category !== null || $tags !== []): ?>
+            <nav class="post-tags" aria-label="Category and tags">
+                <?php if ($category !== null): ?>
+                    <?php View::partial('partials/ui/badge', [
+                        'label'   => (string) ($category['name'] ?? ''),
+                        'href'    => '/posts?category=' . rawurlencode((string) ($category['slug'] ?? '')),
+                        'variant' => 'accent',
+                    ]); ?>
+                <?php endif; ?>
+                <?php foreach ($tags as $tag): ?>
+                    <?php
+                    $tagLabel = is_array($tag) ? (string) ($tag['name'] ?? '') : (string) $tag;
+                    $tagSlug = is_array($tag) ? (string) ($tag['slug'] ?? '') : $tagLabel;
+                    ?>
+                    <?php View::partial('partials/ui/badge', [
+                        'label' => $tagLabel,
+                        'href'  => '/posts?tag=' . rawurlencode($tagSlug),
+                    ]); ?>
+                <?php endforeach; ?>
+            </nav>
+        <?php endif; ?>
+        <?php Hooks::doAction('post.card.footer', $post); ?>
+    </footer>
+</article>

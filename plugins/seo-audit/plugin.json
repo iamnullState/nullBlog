@@ -1,0 +1,10 @@
+{
+    "slug": "seo-audit",
+    "name": "SEO Audit",
+    "version": "1.0.0",
+    "description": "Audits blog posts for title length, sub-content summary, word count, and featured media, storing results in its own table.",
+    "author": "nullBlog",
+    "namespace": "Plugins\\SeoAudit\\",
+    "entry": "Plugins\\SeoAudit\\SeoAuditPlugin",
+    "requires_php": "8.4"
+}

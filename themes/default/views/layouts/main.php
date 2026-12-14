@@ -1,0 +1,103 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Core\Hooks;
+use App\Core\Security;
+use App\Core\Theme;
+use App\Core\View;
+use App\Model\Setting;
+
+$site = Setting::site();
+$appName = $site['site_name'];
+$pageTitle = isset($title) ? "{$title} | {$appName}" : $appName;
+$currentPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+$pluginNav = Hooks::applyFilter('frontend.nav', []);
+$pageContext = [
+    'title' => $title ?? null,
+    'post'  => $post ?? null,
+    'site'  => $site,
+];
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><?= View::e($pageTitle) ?></title>
+    <script nonce="<?= View::e(Security::cspNonce()) ?>">
+        (function () {
+            var m = null;
+            try { m = localStorage.getItem('nullblog_color_mode'); } catch (e) {}
+            if (m !== 'light' && m !== 'dark') {
+                m = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+            }
+            document.documentElement.setAttribute('data-color-mode', m);
+        })();
+    </script>
+    <link rel="stylesheet" href="<?= View::e(Theme::asset('style.css')) ?>">
+    <?php Hooks::doAction('frontend.head', $pageContext); ?>
+</head>
+<body>
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <div class="site-container">
+        <div class="layout-shell">
+            <header class="layout-sidebar">
+                <div class="sidebar-top">
+                    <a class="site-brand" href="/"><?= View::e($appName) ?></a>
+                    <button
+                        type="button"
+                        class="nav-hamburger"
+                        data-nav-toggle
+                        aria-controls="default-primary-nav"
+                        aria-expanded="false"
+                        aria-label="Open navigation menu"
+                    >
+                        <svg class="nav-icon-open" viewBox="0 0 24 24" aria-hidden="true">
+                            <line x1="3" y1="6" x2="21" y2="6"/>
+                            <line x1="3" y1="12" x2="21" y2="12"/>
+                            <line x1="3" y1="18" x2="21" y2="18"/>
+                        </svg>
+                        <svg class="nav-icon-close" viewBox="0 0 24 24" aria-hidden="true">
+                            <line x1="18" y1="6" x2="6" y2="18"/>
+                            <line x1="6" y1="6" x2="18" y2="18"/>
+                        </svg>
+                    </button>
+                </div>
+
+                <nav id="default-primary-nav" class="site-nav" data-nav-menu aria-label="Primary navigation">
+                    <ul class="site-nav-list">
+                        <li><a href="/" <?= $currentPath === '/' ? 'aria-current="page"' : '' ?>>Home</a></li>
+                        <li><a href="/posts" <?= str_starts_with($currentPath, '/posts') ? 'aria-current="page"' : '' ?>>Posts</a></li>
+                        <li><a href="/about" <?= $currentPath === '/about' ? 'aria-current="page"' : '' ?>>About</a></li>
+                        <?php if (is_array($pluginNav)): ?>
+                            <?php foreach ($pluginNav as $item): ?>
+                                <?php if (!empty($item['href']) && !empty($item['label'])): ?>
+                                    <li>
+                                        <a href="<?= View::e((string) $item['href']) ?>" <?= $currentPath === $item['href'] ? 'aria-current="page"' : '' ?>>
+                                            <?= View::e((string) $item['label']) ?>
+                                        </a>
+                                    </li>
+                                <?php endif; ?>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                        <li><a href="/admin">Admin</a></li>
+                    </ul>
+                </nav>
+            </header>
+
+            <div class="layout-content">
+                <main id="main-content" tabindex="-1">
+                    <?= $content ?>
+                </main>
+
+                <?php View::partial('partials/footer', ['appName' => $appName]); ?>
+            </div>
+        </div>
+    </div>
+
+    <?php Hooks::doAction('frontend.footer', $pageContext); ?>
+    <script src="/assets/js/app.js" defer></script>
+</body>
+</html>
