@@ -20,8 +20,9 @@ $timestamp = (string) ($post['timestamp_24h'] ?? $post['published_at'] ?? $post[
 $category = is_array($post['category'] ?? null) ? $post['category'] : null;
 $featuredMedia = is_array($post['featured_media'] ?? null) ? $post['featured_media'] : null;
 $tags = is_array($post['tags'] ?? null) ? $post['tags'] : [];
+$isPinned = !empty($post['is_pinned']);
 ?>
-<article class="card post-card">
+<article class="card post-card<?= $isPinned ? ' is-pinned' : '' ?>">
     <?php if ($featuredMedia !== null && !empty($featuredMedia['relative_path'])): ?>
         <?php $mediaAlt = (string) ($featuredMedia['alt_text'] ?? $title); ?>
         <figure class="post-thumb-btn">
@@ -43,6 +44,12 @@ $tags = is_array($post['tags'] ?? null) ? $post['tags'] : [];
     <?php endif; ?>
 
     <header>
+        <?php if ($isPinned): ?>
+            <p class="post-pin-label">
+                <svg class="post-pin-icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-2l-2-2V7l2-2V4H5v1l2 2v6l-2 2v2z"/></svg>
+                <span>Pinned</span>
+            </p>
+        <?php endif; ?>
         <h2 class="post-card-title">
             <a href="/posts/<?= View::e($slug) ?>"><?= View::e($title) ?></a>
         </h2>
@@ -79,17 +86,25 @@ $tags = is_array($post['tags'] ?? null) ? $post['tags'] : [];
         <a class="read-more" href="/posts/<?= View::e($slug) ?>">Read more <span class="sr-only">about <?= View::e($title) ?></span>&rarr;</a>
 
         <?php if ($tags !== []): ?>
+            <?php
+            $mobileMaxTags = 3;
+            $overflowCount = max(0, count($tags) - $mobileMaxTags);
+            ?>
             <nav class="post-tags" aria-label="Post tags">
-                <?php foreach ($tags as $tag): ?>
+                <?php foreach (array_values($tags) as $idx => $tag): ?>
                     <?php
                     $tagLabel = is_array($tag) ? (string) ($tag['name'] ?? '') : (string) $tag;
                     $tagSlug = is_array($tag) ? (string) ($tag['slug'] ?? '') : $tagLabel;
                     ?>
                     <?php View::partial('partials/ui/badge', [
-                        'label' => $tagLabel,
-                        'href'  => '/posts?tag=' . rawurlencode($tagSlug),
+                        'label'      => $tagLabel,
+                        'href'       => '/posts?tag=' . rawurlencode($tagSlug),
+                        'extraClass' => $idx >= $mobileMaxTags ? 'post-tag-overflow' : '',
                     ]); ?>
                 <?php endforeach; ?>
+                <?php if ($overflowCount > 0): ?>
+                    <a class="badge badge-muted post-tags-more" href="/posts/<?= View::e($slug) ?>" aria-label="<?= View::e((string) $overflowCount) ?> more tags">+<?= View::e((string) $overflowCount) ?></a>
+                <?php endif; ?>
             </nav>
         <?php endif; ?>
         <?php Hooks::doAction('post.card.footer', $post); ?>

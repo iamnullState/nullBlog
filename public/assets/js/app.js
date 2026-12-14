@@ -52,7 +52,22 @@
         closeBtn.type = 'button';
         closeBtn.className = 'media-modal-close';
         closeBtn.setAttribute('aria-label', 'Close image preview');
-        closeBtn.textContent = 'Close';
+        closeBtn.setAttribute('title', 'Close');
+
+        const svgNS = 'http://www.w3.org/2000/svg';
+        const closeSvg = document.createElementNS(svgNS, 'svg');
+        closeSvg.setAttribute('viewBox', '0 0 24 24');
+        closeSvg.setAttribute('aria-hidden', 'true');
+        closeSvg.classList.add('media-modal-close-icon');
+        [
+            { x1: '18', y1: '6', x2: '6', y2: '18' },
+            { x1: '6', y1: '6', x2: '18', y2: '18' },
+        ].forEach((coords) => {
+            const line = document.createElementNS(svgNS, 'line');
+            Object.entries(coords).forEach(([k, v]) => line.setAttribute(k, v));
+            closeSvg.appendChild(line);
+        });
+        closeBtn.appendChild(closeSvg);
 
         const img = document.createElement('img');
         img.className = 'media-modal-img';
@@ -158,6 +173,168 @@
         });
     }
 
+    function initCopyLink() {
+        document.querySelectorAll('[data-copy-link]').forEach((btn) => {
+            let resetTimer = null;
+
+            const markCopied = () => {
+                btn.classList.add('is-copied');
+                btn.setAttribute('title', 'Copied!');
+                btn.setAttribute('aria-label', 'Link copied');
+                if (resetTimer) {
+                    clearTimeout(resetTimer);
+                }
+                resetTimer = setTimeout(() => {
+                    btn.classList.remove('is-copied');
+                    btn.setAttribute('title', 'Copy link');
+                    btn.setAttribute('aria-label', 'Copy link to post');
+                }, 2000);
+            };
+
+            btn.addEventListener('click', () => {
+                const url = btn.getAttribute('data-copy-url') || window.location.href;
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(url).then(markCopied).catch(() => {});
+                    return;
+                }
+
+                const tmp = document.createElement('textarea');
+                tmp.value = url;
+                tmp.setAttribute('readonly', '');
+                tmp.style.position = 'fixed';
+                tmp.style.opacity = '0';
+                document.body.appendChild(tmp);
+                tmp.select();
+                try {
+                    document.execCommand('copy');
+                    markCopied();
+                } catch (_) {
+                    // Ignore copy failures
+                }
+                document.body.removeChild(tmp);
+            });
+        });
+    }
+
+    function initExpandTags() {
+        document.querySelectorAll('[data-expand-tags]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const nav = btn.closest('.post-tags');
+                if (nav) {
+                    nav.classList.add('is-expanded');
+                }
+            });
+        });
+    }
+
+    function initCodeCopy() {
+        const blocks = document.querySelectorAll('.post-body pre');
+        if (blocks.length === 0) {
+            return;
+        }
+
+        const svgNS = 'http://www.w3.org/2000/svg';
+        const makeSvg = (paths) => {
+            const svg = document.createElementNS(svgNS, 'svg');
+            svg.setAttribute('viewBox', '0 0 24 24');
+            svg.setAttribute('aria-hidden', 'true');
+            svg.classList.add('code-copy-icon');
+            paths.forEach(([tag, attrs]) => {
+                const el = document.createElementNS(svgNS, tag);
+                Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
+                svg.appendChild(el);
+            });
+            return svg;
+        };
+
+        blocks.forEach((pre) => {
+            const code = pre.querySelector('code') || pre;
+            pre.classList.add('has-code-copy');
+
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'code-copy-btn';
+            btn.setAttribute('aria-label', 'Copy code');
+            btn.setAttribute('title', 'Copy code');
+
+            const copyIcon = makeSvg([
+                ['rect', { x: '9', y: '9', width: '13', height: '13' }],
+                ['path', { d: 'M5 15H4V4h11v1' }],
+            ]);
+            copyIcon.classList.add('icon-copy');
+
+            const checkIcon = makeSvg([
+                ['polyline', { points: '20 6 9 17 4 12' }],
+            ]);
+            checkIcon.classList.add('icon-check');
+
+            btn.appendChild(copyIcon);
+            btn.appendChild(checkIcon);
+            pre.appendChild(btn);
+
+            let timer = null;
+            const markCopied = () => {
+                btn.classList.add('is-copied');
+                btn.setAttribute('title', 'Copied!');
+                btn.setAttribute('aria-label', 'Code copied');
+                if (timer) {
+                    clearTimeout(timer);
+                }
+                timer = setTimeout(() => {
+                    btn.classList.remove('is-copied');
+                    btn.setAttribute('title', 'Copy code');
+                    btn.setAttribute('aria-label', 'Copy code');
+                }, 2000);
+            };
+
+            btn.addEventListener('click', () => {
+                const text = code.textContent || '';
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(text).then(markCopied).catch(() => {});
+                }
+            });
+        });
+    }
+
+    function initScrollToTop() {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'scroll-top-btn';
+        btn.setAttribute('aria-label', 'Scroll to top');
+        btn.setAttribute('title', 'Back to top');
+
+        const svgNS = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(svgNS, 'svg');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('aria-hidden', 'true');
+        svg.classList.add('scroll-top-icon');
+
+        const line = document.createElementNS(svgNS, 'line');
+        line.setAttribute('x1', '12');
+        line.setAttribute('y1', '19');
+        line.setAttribute('x2', '12');
+        line.setAttribute('y2', '5');
+        svg.appendChild(line);
+
+        const poly = document.createElementNS(svgNS, 'polyline');
+        poly.setAttribute('points', '5 12 12 5 19 12');
+        svg.appendChild(poly);
+
+        btn.appendChild(svg);
+        document.body.appendChild(btn);
+
+        const sync = () => {
+            btn.classList.toggle('is-visible', window.scrollY > 360);
+        };
+
+        window.addEventListener('scroll', sync, { passive: true });
+        btn.addEventListener('click', () => {
+            const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+        });
+        sync();
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
         applyMode(getPreferredMode());
 
@@ -175,5 +352,9 @@
 
         initMobileNav();
         initMediaModal();
+        initCopyLink();
+        initExpandTags();
+        initCodeCopy();
+        initScrollToTop();
     });
 })();

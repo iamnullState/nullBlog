@@ -22,21 +22,33 @@ class MediaController extends Controller
         }
 
         $items = [];
+        $currentPage = max(1, (int) ($_GET['page'] ?? 1));
+        $totalPages = 1;
+        $totalMedia = 0;
         $error = null;
 
         try {
-            $items = Media::all('created_at', 'DESC', 100);
+            $result = Media::paginate($currentPage, 24, 'created_at', 'DESC');
+            $items = $result['items'];
+            $currentPage = $result['page'];
+            $totalPages = $result['totalPages'];
+            $totalMedia = $result['total'];
         } catch (Throwable $e) {
             Security::logError('MediaController::index failed: ' . $e->getMessage());
             $error = 'Media table is unavailable. Run ddev php bin/migrate.php first.';
         }
 
         $this->renderAdmin('admin/media', [
-            'title'     => 'Media Library',
-            'activeNav' => 'media',
-            'items'     => $items,
-            'error'     => $error,
-            'success'   => isset($_GET['uploaded']) ? 'Image uploaded, stripped of metadata, and converted to WebP.' : null,
+            'title'       => 'Media Library',
+            'activeNav'   => 'media',
+            'items'       => $items,
+            'currentPage' => $currentPage,
+            'totalPages'  => $totalPages,
+            'totalMedia'  => $totalMedia,
+            'error'       => $error,
+            'success'     => isset($_GET['uploaded'])
+                ? 'Image uploaded, stripped of metadata, and converted to WebP.'
+                : (isset($_GET['updated']) ? 'Media alt text updated.' : null),
         ]);
     }
 
@@ -123,6 +135,22 @@ class MediaController extends Controller
                 'success'   => null,
             ]);
         }
+    }
+
+    public function update(string $id): void
+    {
+        if (!$this->requireAdmin()) {
+            return;
+        }
+
+        $mediaId = ctype_digit($id) ? (int) $id : 0;
+        if ($mediaId > 0 && Media::find($mediaId) !== null) {
+            $rawAlt = trim(str_replace(["\r", "\n", "\0"], '', (string) ($_POST['alt_text'] ?? '')));
+            $altText = $rawAlt !== '' ? mb_substr($rawAlt, 0, 255) : null;
+            Media::update($mediaId, ['alt_text' => $altText]);
+        }
+
+        $this->redirect('/admin/media?updated=1');
     }
 
     public function delete(string $id): void

@@ -39,6 +39,18 @@ abstract class Controller
     }
 
     /**
+     * Render a 404 Not Found page inside the static admin layout.
+     */
+    protected function notFoundAdmin(string $message = 'The requested resource could not be found.'): void
+    {
+        http_response_code(404);
+        View::renderAdmin('errors/404', [
+            'title'   => '404 Not Found',
+            'message' => $message,
+        ]);
+    }
+
+    /**
      * Require an authenticated admin session; redirect to /admin/login if unauthenticated.
      */
     protected function requireAdmin(): bool

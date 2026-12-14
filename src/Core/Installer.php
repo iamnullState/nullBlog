@@ -76,9 +76,9 @@ class Installer
             $errors[] = 'A valid admin email address is required.';
         }
 
-        // Enforce password quality (OWASP-AUTHN-006 / OWASP-AUTHN-010)
-        if (strlen($adminPass) < 12) {
-            $errors[] = 'Admin password must be at least 12 characters.';
+        // Enforce OWASP password policy (OWASP ASVS §2.1)
+        foreach (Password::validate($adminPass, $adminUser, $adminEmail) as $pwErr) {
+            $errors[] = $pwErr;
         }
 
         if ($adminPass !== $adminPassConfirm) {
@@ -132,10 +132,20 @@ class Installer
         Database::configure($dbConfig);
         $pdo = Database::connection();
         Schema::migrate($pdo);
-        $steps[] = 'Created/verified database tables (users, categories, tags, posts, post_tags, settings).';
+        $steps[] = 'Created/verified database tables (users, categories, tags, media, posts, post_tags, post_media, settings, plugins).';
 
-        // 3. Seed admin user via ORM
-        $passwordHash = password_hash($adminPass, PASSWORD_DEFAULT);
+        // 3. Ensure APP_KEY is available before hashing admin password
+        $appKey = trim((string) env('APP_KEY', ''));
+        if (!AppKey::isConfigured()) {
+            $appKey = AppKey::generate();
+            $_ENV['APP_KEY'] = $appKey;
+            $_SERVER['APP_KEY'] = $appKey;
+            putenv("APP_KEY={$appKey}");
+            $steps[] = 'Generated 256-bit APP_KEY.';
+        }
+
+        // 4. Seed admin user via ORM using APP_KEY-peppered OWASP Argon2id hash
+        $passwordHash = Password::hash($adminPass);
         $existingAdmin = User::findByUsername($adminUser);
         if ($existingAdmin === null) {
             $adminId = User::create([
@@ -206,7 +216,7 @@ class Installer
                 'subject'      => 'Frontend Customization',
                 'slug'         => 'themes-and-dark-mode',
                 'sub_content'  => 'Switch between Default and Retro themes or toggle dark mode anytime.',
-                'content'      => "nullBlog supports swappable frontend themes with template overrides while keeping the backend admin UI static.\n\nTry switching between the Default and Retro themes using the header selector or from /admin/themes.",
+                'content'      => "nullBlog supports swappable frontend themes with template overrides while keeping the backend admin UI static.\n\nTry switching between the Default and Retro themes or toggling dark mode from /admin/settings?tab=blog.",
                 'status'       => 'published',
                 'published_at' => $now,
             ]);
@@ -216,7 +226,7 @@ class Installer
         }
 
         // 7. Write .env file with restrictive permissions (0600)
-        self::writeEnvFile($siteName, $dbConfig, $adminUser, $passwordHash);
+        self::writeEnvFile($siteName, $dbConfig, $adminUser, $passwordHash, $appKey);
         $steps[] = 'Updated .env configuration.';
 
         // 8. Create install lock file so /install cannot be re-run
@@ -236,7 +246,8 @@ class Installer
         string $siteName,
         array $db,
         string $adminUser,
-        string $passwordHash
+        string $passwordHash,
+        string $appKey
     ): void {
         $escape = static function (string $val): string {
             $clean = str_replace(["\r", "\n", "\0"], '', $val);
@@ -248,6 +259,7 @@ class Installer
             'APP_ENV=' . (string) env('APP_ENV', 'development'),
             'APP_DEBUG=' . (string) env('APP_DEBUG', 'false'),
             'APP_THEME=default',
+            'APP_KEY=' . str_replace(["\r", "\n", "\0"], '', $appKey),
             '',
             'DB_HOST=' . $escape($db['host']),
             'DB_PORT=' . $db['port'],
@@ -257,6 +269,7 @@ class Installer
             'DB_CHARSET=utf8mb4',
             '',
             'SESSION_LIFETIME=' . (string) env('SESSION_LIFETIME', '1800'),
+            'MEDIA_MAX_BYTES=' . (string) env('MEDIA_MAX_BYTES', '10485760'),
             'ADMIN_USER=' . $escape($adminUser),
             "ADMIN_PASSWORD_HASH='" . str_replace("'", '', $passwordHash) . "'",
             '',

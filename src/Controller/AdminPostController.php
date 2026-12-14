@@ -26,22 +26,50 @@ class AdminPostController extends Controller
         }
 
         $posts = [];
+        $currentPage = max(1, (int) ($_GET['page'] ?? 1));
+        $totalPages = 1;
+        $totalPosts = 0;
+        $search = trim((string) ($_GET['q'] ?? ''));
+        $rawStatus = trim((string) ($_GET['status'] ?? ''));
+        $statusFilter = in_array($rawStatus, ['draft', 'published'], true) ? $rawStatus : null;
         $error = null;
 
         try {
-            $raw = Post::all('created_at', 'DESC', 100);
-            $posts = array_map(static fn(array $row): array => Post::attachRelations($row), $raw);
+            $result = Post::paginateAdmin($currentPage, 25, $search, $statusFilter);
+            $posts = $result['items'];
+            $currentPage = $result['page'];
+            $totalPages = $result['totalPages'];
+            $totalPosts = $result['total'];
         } catch (Throwable $e) {
             Security::logError('AdminPostController::index failed: ' . $e->getMessage());
             $error = 'Posts table is unavailable. Run ddev php bin/migrate.php first.';
         }
 
+        $queryParams = [];
+        if ($search !== '') {
+            $queryParams['q'] = $search;
+        }
+        if ($statusFilter !== null) {
+            $queryParams['status'] = $statusFilter;
+        }
+        $paginationBaseUrl = '/admin/posts' . ($queryParams !== [] ? '?' . http_build_query($queryParams) : '');
+
         $this->renderAdmin('admin/posts/index', [
-            'title'     => 'Posts',
-            'activeNav' => 'posts',
-            'posts'     => $posts,
-            'error'     => $error,
-            'success'   => isset($_GET['saved']) ? 'Post saved.' : (isset($_GET['deleted']) ? 'Post deleted.' : null),
+            'title'             => 'Posts',
+            'activeNav'         => 'posts',
+            'posts'             => $posts,
+            'currentPage'       => $currentPage,
+            'totalPages'        => $totalPages,
+            'totalPosts'        => $totalPosts,
+            'search'            => $search,
+            'statusFilter'      => $statusFilter ?? '',
+            'paginationBaseUrl' => $paginationBaseUrl,
+            'error'             => $error,
+            'success'           => isset($_GET['saved'])
+                ? 'Post saved.'
+                : (isset($_GET['deleted'])
+                    ? 'Post deleted.'
+                    : (isset($_GET['pinned']) ? 'Post pin status updated.' : null)),
         ]);
     }
 
@@ -69,6 +97,7 @@ class AdminPostController extends Controller
                 'content'           => '',
                 'content_format'    => $editorMode,
                 'status'            => 'draft',
+                'is_pinned'         => 0,
                 'tags_csv'          => '',
             ],
             'categories' => $this->safeCategories(),
@@ -124,7 +153,7 @@ class AdminPostController extends Controller
         $post = $postId > 0 ? Post::find($postId) : null;
 
         if ($post === null) {
-            $this->notFound('Post not found.');
+            $this->notFoundAdmin('Post not found.');
             return;
         }
 
@@ -132,7 +161,10 @@ class AdminPostController extends Controller
         $tagNames = array_map(static fn(array $t): string => (string) ($t['name'] ?? ''), $post['tags'] ?? []);
         $post['tags_csv'] = implode(', ', array_filter($tagNames));
 
-        $editorMode = $this->currentEditorMode();
+        $storedFormat = (string) ($post['content_format'] ?? '');
+        $editorMode = in_array($storedFormat, ['markdown', 'richtext'], true)
+            ? $storedFormat
+            : $this->currentEditorMode();
 
         $this->renderAdmin('admin/posts/form', [
             'title'      => 'Edit Post',
@@ -158,11 +190,14 @@ class AdminPostController extends Controller
         $existing = $postId > 0 ? Post::find($postId) : null;
 
         if ($existing === null) {
-            $this->notFound('Post not found.');
+            $this->notFoundAdmin('Post not found.');
             return;
         }
 
-        $editorMode = $this->currentEditorMode();
+        $storedFormat = (string) ($existing['content_format'] ?? '');
+        $editorMode = in_array($storedFormat, ['markdown', 'richtext'], true)
+            ? $storedFormat
+            : $this->currentEditorMode();
         [$data, $tagNames, $errors] = $this->extractAndValidate($_POST, $editorMode, $postId);
 
         if ($errors !== []) {
@@ -193,6 +228,22 @@ class AdminPostController extends Controller
         Hooks::doAction('post.saved', $postId, $data);
 
         $this->redirect('/admin/posts?saved=1');
+    }
+
+    public function togglePin(string $id): void
+    {
+        if (!$this->requireAdmin()) {
+            return;
+        }
+
+        $postId = ctype_digit($id) ? (int) $id : 0;
+        $existing = $postId > 0 ? Post::find($postId) : null;
+        if ($existing !== null) {
+            $next = !empty($existing['is_pinned']) ? 0 : 1;
+            Post::update($postId, ['is_pinned' => $next]);
+        }
+
+        $this->redirect('/admin/posts?pinned=1');
     }
 
     public function delete(string $id): void
@@ -243,11 +294,21 @@ class AdminPostController extends Controller
         $tagsRaw = (string) ($input['tags'] ?? '');
         $tagNames = array_values(array_unique(array_filter(
             array_map('trim', explode(',', $tagsRaw)),
-            static fn(string $t): bool => $t !== '' && strlen($t) <= 60
+            static fn(string $t): bool => $t !== '' && mb_strlen($t) <= 60
         )));
 
-        if ($title === '' || strlen($title) > 255) {
+        if ($title === '' || mb_strlen($title) > 255) {
             $errors[] = 'Title is required (max 255 characters).';
+        }
+
+        if ($categoryId !== null && Category::find($categoryId) === null) {
+            $errors[] = 'Selected category does not exist.';
+            $categoryId = null;
+        }
+
+        if ($featuredMediaId !== null && Media::find($featuredMediaId) === null) {
+            $errors[] = 'Selected featured photo does not exist.';
+            $featuredMediaId = null;
         }
 
         if ($slug === '' || strlen($slug) > 120) {
@@ -276,12 +337,13 @@ class AdminPostController extends Controller
             'category_id'       => $categoryId,
             'featured_media_id' => $featuredMediaId,
             'title'             => $title,
-            'subject'           => $subject !== '' ? substr($subject, 0, 255) : null,
+            'subject'           => $subject !== '' ? mb_substr($subject, 0, 255) : null,
             'slug'              => $slug,
             'sub_content'       => $subContent !== '' ? $subContent : null,
             'content'           => $content,
             'content_format'    => $format,
             'status'            => $status,
+            'is_pinned'         => !empty($input['is_pinned']) ? 1 : 0,
         ];
 
         return [$data, $tagNames, $errors];

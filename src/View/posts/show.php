@@ -52,6 +52,7 @@ $timestamp = (string) ($post['timestamp_24h'] ?? $post['published_at'] ?? $post[
 $category = is_array($post['category'] ?? null) ? $post['category'] : null;
 $featuredMedia = is_array($post['featured_media'] ?? null) ? $post['featured_media'] : null;
 $tags = is_array($post['tags'] ?? null) ? $post['tags'] : [];
+$readingMinutes = max(1, (int) ($post['reading_time_minutes'] ?? 1));
 ?>
 <?php View::partial('partials/ui/breadcrumbs', [
     'items' => [
@@ -60,6 +61,14 @@ $tags = is_array($post['tags'] ?? null) ? $post['tags'] : [];
         ['label' => $postTitle],
     ],
 ]); ?>
+
+<?php if (!empty($isDraftPreview)): ?>
+    <?php View::partial('partials/ui/alert', [
+        'type'    => 'warning',
+        'title'   => 'Draft Preview',
+        'message' => 'This post is not published yet and is only visible because you are signed in as admin.',
+    ]); ?>
+<?php endif; ?>
 
 <article class="post-article">
     <header>
@@ -77,6 +86,7 @@ $tags = is_array($post['tags'] ?? null) ? $post['tags'] : [];
                 <?php if (!empty($post['author'])): ?>
                     <span>by <?= View::e($post['author']) ?></span>
                 <?php endif; ?>
+                <span><?= View::e((string) $readingMinutes) ?> min read</span>
                 <?php if ($category !== null): ?>
                     <?php View::partial('partials/ui/badge', [
                         'label'   => (string) ($category['name'] ?? ''),
@@ -89,17 +99,25 @@ $tags = is_array($post['tags'] ?? null) ? $post['tags'] : [];
         <?php endif; ?>
 
         <?php if ($tags !== []): ?>
+            <?php
+            $mobileMaxTags = 3;
+            $overflowCount = max(0, count($tags) - $mobileMaxTags);
+            ?>
             <nav class="post-tags" aria-label="Post tags">
-                <?php foreach ($tags as $tag): ?>
+                <?php foreach (array_values($tags) as $idx => $tag): ?>
                     <?php
                     $tagLabel = is_array($tag) ? (string) ($tag['name'] ?? '') : (string) $tag;
                     $tagSlug = is_array($tag) ? (string) ($tag['slug'] ?? '') : $tagLabel;
                     ?>
                     <?php View::partial('partials/ui/badge', [
-                        'label' => $tagLabel,
-                        'href'  => '/posts?tag=' . rawurlencode($tagSlug),
+                        'label'      => $tagLabel,
+                        'href'       => '/posts?tag=' . rawurlencode($tagSlug),
+                        'extraClass' => $idx >= $mobileMaxTags ? 'post-tag-overflow' : '',
                     ]); ?>
                 <?php endforeach; ?>
+                <?php if ($overflowCount > 0): ?>
+                    <button type="button" class="badge badge-muted post-tags-more" data-expand-tags aria-label="Show <?= View::e((string) $overflowCount) ?> more tags">+<?= View::e((string) $overflowCount) ?></button>
+                <?php endif; ?>
             </nav>
         <?php endif; ?>
     </header>
@@ -136,7 +154,28 @@ $tags = is_array($post['tags'] ?? null) ? $post['tags'] : [];
 
     <?php Hooks::doAction('post.show.after_content', $post); ?>
 
-    <footer>
-        <p><a class="btn btn-sm" href="/posts">&larr; Back to posts</a></p>
-    </footer>
+    <?php
+    $prevPost = is_array($adjacent['prev'] ?? null) ? $adjacent['prev'] : null;
+    $nextPost = is_array($adjacent['next'] ?? null) ? $adjacent['next'] : null;
+    ?>
+    <?php if ($prevPost !== null || $nextPost !== null): ?>
+        <nav class="post-adjacent-nav" aria-label="Adjacent posts">
+            <div>
+                <?php if ($prevPost !== null): ?>
+                    <a class="post-adjacent-link" href="/posts/<?= View::e((string) $prevPost['slug']) ?>">
+                        <small>&larr; Previous</small>
+                        <strong><?= View::e((string) $prevPost['title']) ?></strong>
+                    </a>
+                <?php endif; ?>
+            </div>
+            <div style="text-align: right;">
+                <?php if ($nextPost !== null): ?>
+                    <a class="post-adjacent-link" href="/posts/<?= View::e((string) $nextPost['slug']) ?>">
+                        <small>Next &rarr;</small>
+                        <strong><?= View::e((string) $nextPost['title']) ?></strong>
+                    </a>
+                <?php endif; ?>
+            </div>
+        </nav>
+    <?php endif; ?>
 </article>

@@ -12,10 +12,16 @@ use App\Core\View;
         <aside class="admin-alert admin-alert-error" role="alert"><?= View::e($error) ?></aside>
     <?php endif; ?>
 
+    <?php if (!empty($success)): ?>
+        <aside class="admin-alert admin-alert-success" role="status"><?= View::e($success) ?></aside>
+    <?php endif; ?>
+
     <?php if (empty($configured)): ?>
         <p>
-            Admin credentials are not configured. Set <code>ADMIN_USER</code> and
-            <code>ADMIN_PASSWORD_HASH</code> in <code>.env</code>.
+            Admin credentials are not configured yet.
+        </p>
+        <p>
+            <a class="admin-btn admin-btn-primary" href="/admin/setup-password">Create Admin Password</a>
         </p>
     <?php else: ?>
         <form class="admin-form" method="post" action="/admin/login">

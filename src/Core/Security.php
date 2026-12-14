@@ -129,9 +129,14 @@ class Security
             return $fallback;
         }
 
+        if (preg_match('/[\r\n\x00]/', $url)) {
+            return $fallback;
+        }
+
         $host = parse_url($url, PHP_URL_HOST);
-        $currentHost = $_SERVER['HTTP_HOST'] ?? '';
-        if (is_string($host) && $host !== '' && !hash_equals((string) $currentHost, $host)) {
+        $rawCurrentHost = (string) ($_SERVER['HTTP_HOST'] ?? '');
+        $currentHost = (string) (parse_url('http://' . $rawCurrentHost, PHP_URL_HOST) ?? $rawCurrentHost);
+        if (is_string($host) && $host !== '' && !hash_equals(strtolower($currentHost), strtolower($host))) {
             return $fallback;
         }
 
@@ -140,9 +145,9 @@ class Security
             return $fallback;
         }
 
-        // Reject control characters / CRLF header injection
-        if (preg_match('/[\r\n\x00]/', $path)) {
-            return $fallback;
+        $query = parse_url($url, PHP_URL_QUERY);
+        if (is_string($query) && $query !== '') {
+            return $path . '?' . $query;
         }
 
         return $path;

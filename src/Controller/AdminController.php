@@ -4,17 +4,21 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Core\AppKey;
 use App\Core\Auth;
 use App\Core\Controller;
 use App\Core\Hooks;
 use App\Core\MediaUploader;
+use App\Core\Password;
 use App\Core\PluginManager;
 use App\Core\Security;
+use App\Core\Session;
 use App\Core\Theme;
 use App\Model\Category;
 use App\Model\Media;
 use App\Model\Post;
 use App\Model\Setting;
+use App\Model\Tag;
 use App\Model\User;
 use Throwable;
 
@@ -29,10 +33,18 @@ class AdminController extends Controller
         $siteTheme = Theme::siteTheme();
         $themes = Theme::available();
         $postCount = 0;
+        $publishedCount = 0;
+        $draftCount = 0;
+        $mediaCount = 0;
+        $categoryCount = 0;
         $site = Setting::site();
 
         try {
             $postCount = Post::count();
+            $publishedCount = Post::count('status', 'published');
+            $draftCount = Post::count('status', 'draft');
+            $mediaCount = Media::count();
+            $categoryCount = Category::count();
         } catch (Throwable) {
             // DB may not be migrated yet
         }
@@ -46,6 +58,10 @@ class AdminController extends Controller
             'activeThemeMeta' => $themes[$siteTheme] ?? Theme::meta($siteTheme),
             'themeCount'      => count($themes),
             'postCount'       => $postCount,
+            'publishedCount'  => $publishedCount,
+            'draftCount'      => $draftCount,
+            'mediaCount'      => $mediaCount,
+            'categoryCount'   => $categoryCount,
             'editorMode'      => $site['editor_mode'] ?? 'markdown',
             'pluginWidgets'   => is_array($pluginWidgets) ? $pluginWidgets : [],
         ]);
@@ -91,6 +107,7 @@ class AdminController extends Controller
             'created' => 'Category created.',
             'updated' => 'Category updated.',
             'deleted' => 'Category deleted.',
+            'pruned'  => 'Unused tags removed.',
             default   => null,
         };
 
@@ -101,7 +118,7 @@ class AdminController extends Controller
             'uninstalled' => 'Plugin uninstalled.',
             default       => null,
         };
-        $pluginErr = isset($_GET['plugin_error']) ? (string) $_GET['plugin_error'] : null;
+        $pluginErr = Session::getFlash('plugin_error');
 
         $rawTab = trim((string) ($_GET['tab'] ?? 'blog'));
         $activeTab = in_array($rawTab, ['blog', 'profile', 'policies', 'categories', 'plugins'], true) ? $rawTab : 'blog';
@@ -109,7 +126,7 @@ class AdminController extends Controller
         $this->renderSettingsView(
             Setting::site(),
             [],
-            isset($_GET['saved']) ? 'Preferences and profile saved.' : null,
+            isset($_GET['saved']) ? 'Preferences and profile saved.' : Session::getFlash('profile_success'),
             [],
             $catMsg,
             $activeTab,
@@ -323,6 +340,76 @@ class AdminController extends Controller
         }
     }
 
+    public function changePassword(): void
+    {
+        if (!$this->requireAdmin()) {
+            return;
+        }
+
+        $username = Auth::user() ?? '';
+        $currentPassword = (string) ($_POST['current_password'] ?? '');
+        $newPassword = (string) ($_POST['new_password'] ?? '');
+        $confirmPassword = (string) ($_POST['new_password_confirm'] ?? '');
+
+        $errors = [];
+        if (!Auth::verifyCurrentPassword($username, $currentPassword)) {
+            $errors[] = 'Current password is incorrect.';
+        }
+
+        $email = '';
+        $dbUser = null;
+        try {
+            $dbUser = User::findByUsername($username);
+            if ($dbUser !== null) {
+                $email = (string) ($dbUser['email'] ?? '');
+            }
+        } catch (Throwable) {
+            // DB may be unavailable
+        }
+
+        foreach (Password::validate($newPassword, $username, $email) as $pwErr) {
+            $errors[] = $pwErr;
+        }
+
+        if ($newPassword !== $confirmPassword) {
+            $errors[] = 'New password confirmation does not match.';
+        }
+
+        if ($errors !== []) {
+            http_response_code(422);
+            $this->renderSettingsView(Setting::site(), $errors, null, [], null, 'profile');
+            return;
+        }
+
+        try {
+            $hash = Password::hash($newPassword);
+
+            if ($dbUser !== null) {
+                User::update((int) $dbUser['id'], ['password_hash' => $hash]);
+            }
+
+            $envUser = trim((string) env('ADMIN_USER', ''));
+            if ($envUser !== '' && hash_equals($envUser, $username)) {
+                AppKey::upsertEnvKey('ADMIN_PASSWORD_HASH', $hash, true);
+            }
+
+            Session::regenerate();
+            Session::flash('profile_success', 'Admin password updated with APP_KEY-peppered Argon2id.');
+            $this->redirect('/admin/settings?tab=profile');
+        } catch (Throwable $e) {
+            Security::logError('AdminController::changePassword failed: ' . $e->getMessage());
+            http_response_code(500);
+            $this->renderSettingsView(
+                Setting::site(),
+                ['Unable to update admin password. Verify APP_KEY and storage permissions.'],
+                null,
+                [],
+                null,
+                'profile'
+            );
+        }
+    }
+
     public function createCategory(): void
     {
         if (!$this->requireAdmin()) {
@@ -375,6 +462,21 @@ class AdminController extends Controller
         }
 
         $this->redirect('/admin/settings?cat=deleted&tab=categories');
+    }
+
+    public function pruneTags(): void
+    {
+        if (!$this->requireAdmin()) {
+            return;
+        }
+
+        try {
+            Tag::pruneUnused();
+        } catch (Throwable $e) {
+            Security::logError('AdminController::pruneTags failed: ' . $e->getMessage());
+        }
+
+        $this->redirect('/admin/settings?cat=pruned&tab=categories');
     }
 
     /**

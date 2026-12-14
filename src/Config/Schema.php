@@ -87,10 +87,12 @@ class Schema
                 `content` LONGTEXT NOT NULL,
                 `content_format` VARCHAR(20) NOT NULL DEFAULT \'markdown\',
                 `status` VARCHAR(20) NOT NULL DEFAULT \'draft\',
+                `is_pinned` TINYINT(1) NOT NULL DEFAULT 0,
                 `published_at` DATETIME NULL,
                 `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
                 INDEX `idx_posts_status_created` (`status`, `created_at`),
+                INDEX `idx_posts_pinned_status` (`is_pinned`, `status`, `created_at`),
                 INDEX `idx_posts_category` (`category_id`),
                 INDEX `idx_posts_featured_media` (`featured_media_id`),
                 CONSTRAINT `fk_posts_user` FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE SET NULL,
@@ -204,6 +206,12 @@ class Schema
         if (!in_array('content_format', $columns, true)) {
             $pdo->exec('ALTER TABLE `posts` ADD COLUMN `content_format` VARCHAR(20) NOT NULL DEFAULT \'markdown\' AFTER `content`');
             $log[] = 'Upgraded posts: added content_format column';
+        }
+
+        if (!in_array('is_pinned', $columns, true)) {
+            $pdo->exec('ALTER TABLE `posts` ADD COLUMN `is_pinned` TINYINT(1) NOT NULL DEFAULT 0 AFTER `status`');
+            $pdo->exec('ALTER TABLE `posts` ADD INDEX `idx_posts_pinned_status` (`is_pinned`, `status`, `created_at`)');
+            $log[] = 'Upgraded posts: added is_pinned column and index';
         }
 
         return $log;

@@ -2,7 +2,54 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased] - 2026-12-13
+## [Unreleased] - 2026-12-14
+
+### Security
+- Prevented unauthenticated visitors from viewing unpublished draft posts on `GET /posts/{slug}` (`src/Controller/PostController.php`), returning `404` while still allowing authenticated admins to preview drafts.
+- Closed login username-enumeration timing side-channel in `src/Core/Auth.php` by running a constant-time dummy `password_verify()` when a username is not found.
+- Replaced reflected `?plugin_error=` query parameter handling with one-time session flash messages (`Session::flash()` / `Session::getFlash()`) across `src/Core/Session.php`, `src/Controller/AdminPluginController.php`, and `src/Controller/AdminController.php`.
+- Fixed `Security::safeRedirectPath()` (`src/Core/Security.php`) to compare hostnames without port mismatches against `HTTP_HOST` and preserve safe query strings on same-origin redirects.
+- Fixed `ContentRenderer::cleanAttributes()` (`src/Core/ContentRenderer.php`) so `rel="noopener noreferrer"` on external `<a>` tags is enforced after attribute cleanup and cannot be stripped by a trailing `rel` attribute.
+- Required a 256-bit `APP_KEY` in `.env` during HTTP boot (`src/Core/AppKey.php`, `src/Config/bootstrap.php`, `src/View/errors/app-key.php`, `bin/app-key.php`) and added OWASP-compliant admin password hashing with `APP_KEY` HMAC-SHA256 peppering + Argon2id (`src/Core/Password.php`).
+- Added initial **Create Admin Password** flow (`GET/POST /admin/setup-password`, `src/Controller/AuthController.php`, `src/View/admin/setup-password.php`), automatic redirect when admin credentials are not yet configured, transparent legacy hash upgrades on login (`src/Core/Auth.php`), and authenticated **Change Admin Password** (`POST /admin/settings/password`, `src/Controller/AdminController.php`, `src/View/admin/settings.php`).
+
+### Fixed
+- Fixed Markdown rendering in `src/Core/ContentRenderer.php`: added ordered list (`<ol>`) support, grouped consecutive blockquote (`>`) lines into a single `<blockquote>`, and protected inline code spans, links, and images from bold/italic regex corruption.
+- Preserved active `?q=`, `?category=`, and `?tag=` filters across post listing pagination links and added contextual zero-results empty-state messaging (`src/Controller/PostController.php`, `src/View/posts/index.php`, `themes/default/views/posts/index.php`).
+- Preserved each post's stored `content_format` when editing in `src/Controller/AdminPostController.php`, added foreign-key existence checks for `category_id` and `featured_media_id` (`422` validation instead of `500`), switched string length checks to `mb_strlen()` / `mb_substr()`, and added `Controller::notFoundAdmin()` (`src/Core/Controller.php`) so admin 404s render inside `admin/layout`.
+- Eliminated N+1 queries on public and admin post listings via `Post::attachRelationsBatch()` (`src/Model/Post.php`, `src/Controller/AdminPostController.php`).
+- Enforced `requires_php` version constraints during plugin install/activate/boot and eliminated the redundant `Plugin::all()` query during `PluginManager::bootActive()` (`src/Core/PluginManager.php`).
+- Fixed Author Card / About Admin avatar collapsing or clipping on mobile viewports (`src/View/partials/ui/author-card.php`, `public/themes/default/style.css`, `public/themes/retro/style.css`) with a responsive 40% avatar / 60% name-and-info row layout at `<= 560px` (`aspect-ratio: 1 / 1`, `min-width: 0`).
+- Improved mobile responsiveness across frontend themes and the static Admin UI (`public/assets/css/admin.css`, `src/View/admin/settings.php`, `src/View/admin/posts/index.php`, `public/themes/default/style.css`, `public/themes/retro/style.css`, `themes/default/views/`, `src/View/`): fixed `.admin-avatar-preview` sizing, ensured collapsed admin sidebar expands to full width at `<= 700px`, added horizontal scroll wrappers for wide admin and post-body tables, made settings tabs horizontally scrollable on mobile, stacked narrow search forms, added touch-friendly pagination sizing, and compacted `.post-tags` on mobile (`<= 768px`) to a single row with a `+N` overflow badge (tap-to-expand on single posts, links to post on cards).
+
+### Changed
+- Added `TASKLIST.md` to track codebase audit findings, build updates, and upcoming backlog items.
+- Updated `src/Core/Installer.php` migration summary and sample post copy to match current schema tables and tabbed admin settings, and documented `MEDIA_MAX_BYTES` in `.env.example`.
+- Redesigned the static Admin UI (`public/assets/css/admin.css`, `src/View/admin/*.php`, `src/View/admin/posts/*.php`) with sharp `0px` corners (`--admin-radius: 0px`), geometric borders/accents, and compact accessible SVG icon buttons (`.admin-btn-icon`) across post actions, editor formatting toolbars, media controls, category CRUD, plugin lifecycle actions, and dashboard cards.
+- Updated light and dark mode color schemes across both the static Admin UI (`public/assets/css/admin.css`) and `default` frontend theme (`public/themes/default/style.css`) from blue/navy to a neutral slate, dark-grey, and off-white palette.
+- Moved the single-post `Published YYYY-MM-DD HH:MM:SS` timestamp in the `default` theme (`themes/default/views/posts/show.php`, `public/themes/default/style.css`) to the bottom-right of `.post-feature-card` in muted bold text (`.post-feature-time`), paired with an SVG-only `.post-share-actions` row featuring Copy Link (`public/assets/js/app.js`), Bluesky, X, and Email share links.
+- Styled `default` theme sidebar navigation links (`.site-nav-list` in `public/themes/default/style.css`) with borderless bold text (`font-weight: 700`) alternating through the same 6 tag/badge colors, made `.layout-sidebar` sticky on desktop (`@media (min-width: 769px)`), and relocated the copyright and Policies footer into the bottom of the sidebar (`themes/default/views/layouts/main.php`).
+- Applied the same 6-color tag rotation to post body headings (`h2`, `h3`, `h4` inside `.post-body`) in `public/themes/default/style.css`.
+- Added pagination to Admin Posts (`/admin/posts`, 25/page) and Admin Media (`/admin/media`, 24/page) across `AdminPostController`, `MediaController`, admin views, and `public/assets/css/admin.css`.
+- Added `Auth::pruneRateLimits()` (`src/Core/Auth.php`) for periodic cleanup of expired/stale login rate-limit JSON files in `storage/rate_limits/`.
+- Added RSS 2.0 feed (`GET /feed.xml`), XML sitemap (`GET /sitemap.xml`), and RSS `<link rel="alternate">` autodiscovery (`src/Controller/FeedController.php`, `src/Config/routes.php`, frontend layouts).
+- Added zero-dependency CLI test suite (`bin/test.php`) covering `AppKey`, `Password`, `Security`, `ContentRenderer`, `Router`, `Hooks`, `Auth`, and `Post`.
+- Added search (`?q=`) and status (`?status=published|draft`) filtering to `/admin/posts` via `Post::paginateAdmin()`, preserved across pagination (`src/Model/Post.php`, `src/Controller/AdminPostController.php`, `src/View/admin/posts/index.php`, `public/assets/css/admin.css`).
+- Added estimated reading time (`Post::readingTimeMinutes()`, `reading_time_minutes`) displayed in `.post-meta` on single post views (`src/Model/Post.php`, `themes/default/views/posts/show.php`, `src/View/posts/show.php`).
+- Added dynamic `GET /robots.txt` (`src/Controller/FeedController.php`, `src/Config/routes.php`) disallowing `/admin/` and `/install` and linking to `/sitemap.xml`.
+- Added CSP-safe `data-confirm` confirmation prompts on destructive Admin actions (delete post, delete media, delete category, uninstall plugin), live word-count/reading-time counter, and auto-slug generation in the Post Editor (`public/assets/js/admin.js`, `src/View/admin/`).
+- Added quick View/Preview SVG icon buttons to `/admin/posts`, a Draft Preview alert banner when signed-in admins preview unpublished posts, and Previous/Next published post navigation (`Post::adjacentPublished()`, `PostController::show()`, single-post views, `public/themes/default/style.css`).
+- Added `<link rel="canonical">` to frontend layouts and resolved `og:image` to absolute URLs in `plugins/seo-audit` (`themes/default/views/layouts/main.php`, `src/View/layouts/main.php`, `plugins/seo-audit/src/SeoAuditPlugin.php`).
+- Expanded Admin Dashboard overview stats (`published`/`draft` counts, categories, media) in `src/Controller/AdminController.php` and `src/View/admin/dashboard.php`.
+- Added inline Media Library alt-text editing (`POST /admin/media/{id}`, `src/Controller/MediaController.php`, `src/View/admin/media.php`).
+- Added CSP-safe SVG Copy button on `.post-body pre` code blocks (`public/assets/js/app.js`, `public/themes/default/style.css`).
+- Added Pinned / Sticky Posts (`posts.is_pinned` in `src/Config/Schema.php` & `src/Model/Post.php`, pin checkbox in `src/View/admin/posts/form.php`, one-click `POST /admin/posts/{id}/pin` SVG toggle in `src/View/admin/posts/index.php`, and accent-bordered `.post-card.is-pinned` with SVG pin label across `default` and `retro` themes).
+- Added GFM Markdown pipe-table rendering (with `scope="col"` headers) and HTML table allowlisting in `src/Core/ContentRenderer.php`, active search/category/tag filter chips with `Clear` on `/posts`, and `Tag::pruneUnused()` (`POST /admin/settings/tags/prune`) in Admin Settings > Categories.
+- Added JSON Feed 1.1 endpoint (`GET /feed.json`) with `<link rel="alternate" type="application/feed+json">` autodiscovery (`src/Controller/FeedController.php`, `src/Config/routes.php`, frontend layouts), `Cmd/Ctrl + S` quick-save shortcut in `public/assets/js/admin.js`, and a CSP-safe SVG Scroll-to-Top button in `public/assets/js/app.js` and `public/themes/default/style.css`.
+- Updated the image lightbox modal close button to an SVG-only icon button (`public/assets/js/app.js`, `public/themes/default/style.css`, `public/themes/retro/style.css`), centered the borderless sidebar footer, and added `MILESTONES.md` documenting project milestones and the v1.0 roadmap.
+
+### Removed
+- Removed unused legacy view templates (`src/View/home/index.php`, `src/View/admin/themes.php`, `src/View/admin/plugins.php`).
 
 ### Added
 - MVC foundation with PSR-4 `App\` autoloading, `.env` loading, and error configuration in `src/Config/bootstrap.php`.

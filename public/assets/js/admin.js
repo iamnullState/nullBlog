@@ -649,6 +649,86 @@
         sync();
     }
 
+    function initConfirmActions() {
+        document.addEventListener('click', (e) => {
+            const target = e.target instanceof Element ? e.target.closest('[data-confirm]') : null;
+            if (!target) {
+                return;
+            }
+            const msg = target.getAttribute('data-confirm') || 'Are you sure?';
+            if (!window.confirm(msg)) {
+                e.preventDefault();
+            }
+        });
+    }
+
+    function initAutoSlug() {
+        const titleInput = document.querySelector('input[name="title"][data-auto-slug]');
+        const slugInput = document.querySelector('input[name="slug"]');
+        if (!titleInput || !slugInput) {
+            return;
+        }
+
+        let userEdited = slugInput.value.trim() !== '';
+        slugInput.addEventListener('input', () => {
+            userEdited = slugInput.value.trim() !== '';
+        });
+
+        titleInput.addEventListener('input', () => {
+            if (userEdited) {
+                return;
+            }
+            const slug = titleInput.value
+                .toLowerCase()
+                .trim()
+                .replace(/[^a-z0-9]+/g, '-')
+                .replace(/^-+|-+$/g, '')
+                .slice(0, 120);
+            slugInput.value = slug;
+        });
+    }
+
+    function initWordCounter() {
+        const counter = document.querySelector('[data-word-counter]');
+        const textarea = document.querySelector('textarea[name="content"]');
+        if (!counter || !textarea) {
+            return;
+        }
+
+        const surface = textarea.closest('.editor-wrap')?.querySelector('.editor-surface');
+        const update = () => {
+            const raw = surface ? (surface.textContent || '') : (textarea.value || '');
+            const plain = raw.replace(/[`*_#>\[\]()~]+/g, ' ').trim();
+            const words = plain === '' ? 0 : plain.split(/\s+/).length;
+            const mins = Math.max(1, Math.ceil(words / 200));
+            counter.textContent = `${words} word${words === 1 ? '' : 's'} · ${mins} min read`;
+        };
+
+        textarea.addEventListener('input', update);
+        if (surface) {
+            surface.addEventListener('input', update);
+        }
+        update();
+    }
+
+    function initSaveShortcut() {
+        document.addEventListener('keydown', (e) => {
+            if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 's') {
+                return;
+            }
+            const form = document.querySelector('main form.admin-form[method="post"]');
+            if (!form) {
+                return;
+            }
+            e.preventDefault();
+            if (typeof form.requestSubmit === 'function') {
+                form.requestSubmit();
+            } else {
+                form.submit();
+            }
+        });
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
         mediaDrawer = createMediaDrawer();
 
@@ -666,5 +746,9 @@
         initTagChips();
         initSettingsTabs();
         initSidebarCollapse();
+        initConfirmActions();
+        initAutoSlug();
+        initWordCounter();
+        initSaveShortcut();
     });
 })();

@@ -84,7 +84,7 @@ $tabs = [
                 <input class="admin-input" type="text" name="site_tagline" maxlength="200" value="<?= View::e((string) ($settings['site_tagline'] ?? '')) ?>" placeholder="Old school blog with a touch of new school.">
             </label>
 
-            <fieldset style="border: 1px solid var(--admin-border); border-radius: 6px; padding: 1rem; margin: 0;">
+            <fieldset style="border: 1px solid var(--admin-border); padding: 1rem; margin: 0;">
                 <legend style="padding: 0 0.4rem; font-size: 0.9rem; font-weight: 600;">Default Home Route (<code>/</code>)</legend>
 
                 <label style="display: flex; align-items: flex-start; gap: 0.6rem; margin-bottom: 0.75rem; cursor: pointer;">
@@ -104,7 +104,7 @@ $tabs = [
                 </label>
             </fieldset>
 
-            <fieldset style="border: 1px solid var(--admin-border); border-radius: 6px; padding: 1rem; margin: 0;">
+            <fieldset style="border: 1px solid var(--admin-border); padding: 1rem; margin: 0;">
                 <legend style="padding: 0 0.4rem; font-size: 0.9rem; font-weight: 600;">Blog Content &amp; Sub-Content Editor</legend>
 
                 <label style="display: flex; align-items: flex-start; gap: 0.6rem; margin-bottom: 0.75rem; cursor: pointer;">
@@ -126,7 +126,7 @@ $tabs = [
 
             <hr class="offcanvas-divider">
 
-            <fieldset id="themes" style="border: 1px solid var(--admin-border); border-radius: 6px; padding: 1rem; margin: 0;">
+            <fieldset id="themes" style="border: 1px solid var(--admin-border); padding: 1rem; margin: 0;">
                 <legend style="padding: 0 0.4rem; font-size: 0.9rem; font-weight: 600;">Frontend Theme</legend>
                 <p style="margin: 0 0 0.85rem; font-size: 0.85rem; color: var(--admin-muted);">
                     Themes style the public frontend and can override templates in <code>themes/&lt;slug&gt;/views/</code>. The Admin UI stays static.
@@ -135,7 +135,7 @@ $tabs = [
                 <div style="display: flex; flex-direction: column; gap: 0.75rem;">
                     <?php foreach ($themes as $slug => $meta): ?>
                         <?php $isActive = ($slug === $siteTheme); ?>
-                        <label style="display: flex; align-items: flex-start; gap: 0.6rem; cursor: pointer; padding: 0.65rem; border: 1px solid <?= $isActive ? 'var(--admin-accent)' : 'var(--admin-border)' ?>; border-radius: 6px; background: var(--admin-bg);">
+                        <label style="display: flex; align-items: flex-start; gap: 0.6rem; cursor: pointer; padding: 0.65rem; border: 1px solid <?= $isActive ? 'var(--admin-accent)' : 'var(--admin-border)' ?>; background: var(--admin-bg);">
                             <input type="radio" name="site_theme" value="<?= View::e((string) $slug) ?>" <?= $isActive ? 'checked' : '' ?> style="margin-top: 0.25rem;">
                             <span style="flex: 1;">
                                 <span style="display: inline-flex; align-items: center; gap: 0.5rem;">
@@ -154,7 +154,7 @@ $tabs = [
 
             <hr class="offcanvas-divider">
 
-            <fieldset style="border: 1px solid var(--admin-border); border-radius: 6px; padding: 1rem; margin: 0;">
+            <fieldset style="border: 1px solid var(--admin-border); padding: 1rem; margin: 0;">
                 <legend style="padding: 0 0.4rem; font-size: 0.9rem; font-weight: 600;">Color Mode</legend>
                 <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
                     <p style="margin: 0; font-size: 0.85rem; color: var(--admin-muted);">
@@ -187,11 +187,13 @@ $tabs = [
             <div class="admin-field">
                 <span>Admin Avatar (converted to WebP, metadata stripped)</span>
                 <?php if ($avatarPath !== ''): ?>
-                    <figure style="display: flex; align-items: center; gap: 1rem; margin: 0.35rem 0;">
+                    <figure class="admin-avatar-preview">
                         <img
+                            class="admin-avatar-img"
                             src="<?= View::e($avatarPath) ?>"
                             alt="Admin avatar"
-                            style="width: 64px; height: 64px; border-radius: 999px; object-fit: cover; border: 1px solid var(--admin-border);"
+                            width="64"
+                            height="64"
                         >
                         <figcaption>
                             <label style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; cursor: pointer;">
@@ -248,6 +250,35 @@ $tabs = [
             <footer>
                 <button type="submit" class="admin-btn admin-btn-primary">Save Profile</button>
             </footer>
+
+            <hr class="offcanvas-divider">
+
+            <h3 style="margin: 0; font-size: 1rem;">Change Admin Password</h3>
+            <p style="margin: 0; font-size: 0.85rem; color: var(--admin-muted);">
+                Passwords are validated against OWASP standards (12+ chars, 3+ character classes, no common passwords)
+                and hashed with <code>APP_KEY</code> + Argon2id.
+            </p>
+
+            <label class="admin-field">
+                <span>Current Password</span>
+                <input class="admin-input" type="password" name="current_password" form="change-password-form" autocomplete="current-password" required>
+            </label>
+
+            <div class="admin-grid">
+                <label class="admin-field">
+                    <span>New Password</span>
+                    <input class="admin-input" type="password" name="new_password" form="change-password-form" autocomplete="new-password" minlength="12" maxlength="128" required>
+                </label>
+
+                <label class="admin-field">
+                    <span>Confirm New Password</span>
+                    <input class="admin-input" type="password" name="new_password_confirm" form="change-password-form" autocomplete="new-password" minlength="12" maxlength="128" required>
+                </label>
+            </div>
+
+            <footer>
+                <button type="submit" form="change-password-form" class="admin-btn">Update Password</button>
+            </footer>
         </section>
 
         <section
@@ -260,7 +291,9 @@ $tabs = [
         >
             <header style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
                 <h2 style="margin: 0;">Site Policies</h2>
-                <a class="admin-btn admin-btn-sm" href="/policies" target="_blank" rel="noopener noreferrer">View Public Page</a>
+                <a class="admin-btn admin-btn-icon" href="/policies" target="_blank" rel="noopener noreferrer" title="View Public Policies Page" aria-label="View Public Policies Page">
+                    <svg class="admin-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 13v6H5V6h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                </a>
             </header>
 
             <p style="font-size: 0.85rem;">
@@ -300,6 +333,10 @@ $tabs = [
         </section>
     </form>
 
+    <form id="change-password-form" method="post" action="/admin/settings/password" hidden>
+        <?= Security::csrfField() ?>
+    </form>
+
     <section
         id="tab-panel-categories"
         role="tabpanel"
@@ -309,7 +346,13 @@ $tabs = [
         style="display: flex; flex-direction: column; gap: 1rem;"
     >
         <article class="admin-card">
-            <h2>Categories</h2>
+            <header style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+                <h2>Categories &amp; Tags</h2>
+                <form method="post" action="/admin/settings/tags/prune" style="margin: 0;">
+                    <?= Security::csrfField() ?>
+                    <button type="submit" class="admin-btn admin-btn-sm" data-confirm="Remove all tags not attached to any post?">Prune Unused Tags</button>
+                </form>
+            </header>
             <p>Create, edit, or delete blog categories. Deleting a category unassigns it from posts without deleting the posts.</p>
 
             <?php if ($catErrors !== []): ?>
@@ -379,14 +422,18 @@ $tabs = [
                             <input class="admin-input" type="text" name="description" maxlength="500" value="<?= View::e((string) ($cat['description'] ?? '')) ?>">
                         </label>
 
-                        <footer style="display: flex; gap: 0.5rem; align-items: center;">
-                            <button type="submit" class="admin-btn admin-btn-primary admin-btn-sm">Save</button>
+                        <footer class="admin-btn-group">
+                            <button type="submit" class="admin-btn admin-btn-primary admin-btn-icon" title="Save category" aria-label="Save <?= View::e((string) ($cat['name'] ?? 'category')) ?>">
+                                <svg class="admin-icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                            </button>
+                            <button type="submit" form="delete-cat-<?= View::e((string) $cat['id']) ?>" class="admin-btn admin-btn-danger admin-btn-icon" data-confirm="Delete this category? Posts will remain unassigned." title="Delete category" aria-label="Delete <?= View::e((string) ($cat['name'] ?? 'category')) ?>">
+                                <svg class="admin-icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+                            </button>
                         </footer>
                     </form>
 
-                    <form method="post" action="/admin/settings/categories/<?= View::e((string) $cat['id']) ?>/delete" style="margin-top: -0.25rem;">
+                    <form id="delete-cat-<?= View::e((string) $cat['id']) ?>" method="post" action="/admin/settings/categories/<?= View::e((string) $cat['id']) ?>/delete" hidden>
                         <?= Security::csrfField() ?>
-                        <button type="submit" class="admin-btn admin-btn-danger admin-btn-sm">Delete</button>
                     </form>
                 </article>
             <?php endforeach; ?>
@@ -454,29 +501,39 @@ $tabs = [
                             </p>
                         <?php endif; ?>
 
-                        <footer style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                        <footer class="admin-btn-group">
                             <?php if ($status === 'not_installed'): ?>
-                                <form method="post" action="/admin/plugins/<?= View::e((string) $slug) ?>/install">
+                                <form method="post" action="/admin/plugins/<?= View::e((string) $slug) ?>/install" style="margin: 0;">
                                     <?= Security::csrfField() ?>
-                                    <button type="submit" class="admin-btn admin-btn-primary admin-btn-sm">Install</button>
+                                    <button type="submit" class="admin-btn admin-btn-primary admin-btn-icon" title="Install plugin" aria-label="Install <?= View::e((string) ($plugin['name'] ?? $slug)) ?>">
+                                        <svg class="admin-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4H3v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                                    </button>
                                 </form>
                             <?php elseif ($status === 'inactive'): ?>
-                                <form method="post" action="/admin/plugins/<?= View::e((string) $slug) ?>/activate">
+                                <form method="post" action="/admin/plugins/<?= View::e((string) $slug) ?>/activate" style="margin: 0;">
                                     <?= Security::csrfField() ?>
-                                    <button type="submit" class="admin-btn admin-btn-primary admin-btn-sm">Activate</button>
+                                    <button type="submit" class="admin-btn admin-btn-primary admin-btn-icon" title="Activate plugin" aria-label="Activate <?= View::e((string) ($plugin['name'] ?? $slug)) ?>">
+                                        <svg class="admin-icon" viewBox="0 0 24 24" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                                    </button>
                                 </form>
-                                <form method="post" action="/admin/plugins/<?= View::e((string) $slug) ?>/uninstall">
+                                <form method="post" action="/admin/plugins/<?= View::e((string) $slug) ?>/uninstall" style="margin: 0;">
                                     <?= Security::csrfField() ?>
-                                    <button type="submit" class="admin-btn admin-btn-danger admin-btn-sm">Uninstall</button>
+                                    <button type="submit" class="admin-btn admin-btn-danger admin-btn-icon" data-confirm="Uninstall this plugin and drop its database tables?" title="Uninstall plugin" aria-label="Uninstall <?= View::e((string) ($plugin['name'] ?? $slug)) ?>">
+                                        <svg class="admin-icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+                                    </button>
                                 </form>
                             <?php else: ?>
-                                <form method="post" action="/admin/plugins/<?= View::e((string) $slug) ?>/deactivate">
+                                <form method="post" action="/admin/plugins/<?= View::e((string) $slug) ?>/deactivate" style="margin: 0;">
                                     <?= Security::csrfField() ?>
-                                    <button type="submit" class="admin-btn admin-btn-sm">Deactivate</button>
+                                    <button type="submit" class="admin-btn admin-btn-icon" title="Deactivate plugin" aria-label="Deactivate <?= View::e((string) ($plugin['name'] ?? $slug)) ?>">
+                                        <svg class="admin-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+                                    </button>
                                 </form>
-                                <form method="post" action="/admin/plugins/<?= View::e((string) $slug) ?>/uninstall">
+                                <form method="post" action="/admin/plugins/<?= View::e((string) $slug) ?>/uninstall" style="margin: 0;">
                                     <?= Security::csrfField() ?>
-                                    <button type="submit" class="admin-btn admin-btn-danger admin-btn-sm">Uninstall</button>
+                                    <button type="submit" class="admin-btn admin-btn-danger admin-btn-icon" data-confirm="Uninstall this plugin and drop its database tables?" title="Uninstall plugin" aria-label="Uninstall <?= View::e((string) ($plugin['name'] ?? $slug)) ?>">
+                                        <svg class="admin-icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+                                    </button>
                                 </form>
                             <?php endif; ?>
                         </footer>

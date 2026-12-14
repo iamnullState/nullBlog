@@ -23,11 +23,11 @@ $email = (string) ($site['social_email'] ?? '');
 <section class="card author-card" aria-label="Author profile">
     <header class="author-card-header">
         <?php if ($avatar !== ''): ?>
-            <figure>
-                <img class="author-avatar" src="<?= View::e($avatar) ?>" alt="<?= View::e($displayUsername) ?> avatar">
+            <figure class="author-avatar-wrap">
+                <img class="author-avatar" src="<?= View::e($avatar) ?>" alt="<?= View::e($displayUsername) ?> avatar" width="68" height="68">
             </figure>
         <?php endif; ?>
-        <div>
+        <div class="author-info">
             <?php if ($displayUsername !== ''): ?>
                 <h2 class="author-name"><?= View::e($displayUsername) ?></h2>
             <?php endif; ?>

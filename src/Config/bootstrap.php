@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Config\Database;
+use App\Core\AppKey;
 use App\Core\Security;
 use App\Core\View;
 
@@ -126,3 +127,18 @@ Database::configure([
     'pass'    => (string) env('DB_PASS', 'db'),
     'charset' => (string) env('DB_CHARSET', 'utf8mb4'),
 ]);
+
+// Enforce APP_KEY presence on HTTP boot (except first-time /install wizard)
+if (PHP_SAPI !== 'cli') {
+    $bootPath = parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH);
+    $bootPath = is_string($bootPath) ? '/' . trim($bootPath, '/') : '/';
+
+    if ($bootPath !== '/install' && !AppKey::isConfigured()) {
+        if (!headers_sent()) {
+            http_response_code(503);
+            Security::sendHeaders(true);
+        }
+        require VIEW_PATH . '/errors/app-key.php';
+        exit;
+    }
+}

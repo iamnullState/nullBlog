@@ -11,6 +11,8 @@ class Auth
 {
     private const MAX_ATTEMPTS = 5;
     private const LOCKOUT_SECONDS = 900; // 15 minutes
+    // Pre-computed bcrypt dummy hash used to keep failed-login timing uniform
+    private const DUMMY_HASH = '$2y$10$usesomesillystringfore7hnbRJHxXVLeakoG8K30oukPsA.ztMG';
 
     /**
      * Check whether an authenticated admin session is active.
@@ -32,18 +34,31 @@ class Auth
     }
 
     /**
-     * Check whether admin credentials have been configured in .env.
+     * Check whether admin credentials have been configured in the database or .env.
      */
     public static function isConfigured(): bool
     {
-        if (Installer::isInstalled()) {
-            return true;
+        try {
+            $admins = User::where('role', 'admin', 'id', 'ASC', 1);
+            if ($admins !== [] && !empty($admins[0]['password_hash'])) {
+                return true;
+            }
+        } catch (Throwable) {
+            // DB may not be available yet; fall back to .env
         }
 
         $user = trim((string) env('ADMIN_USER', ''));
         $hash = trim((string) env('ADMIN_PASSWORD_HASH', ''));
 
         return $user !== '' && $hash !== '';
+    }
+
+    /**
+     * Check whether the app needs initial OWASP admin password setup.
+     */
+    public static function needsPasswordSetup(): bool
+    {
+        return AppKey::isConfigured() && !self::isConfigured();
     }
 
     /**
@@ -67,7 +82,7 @@ class Auth
         if (!self::isConfigured()) {
             return [
                 'ok'    => false,
-                'error' => 'Admin login is not configured. Set ADMIN_USER and ADMIN_PASSWORD_HASH in .env.',
+                'error' => 'Admin password is not configured yet. Complete admin password setup first.',
             ];
         }
 
@@ -85,16 +100,25 @@ class Auth
         }
 
         $authenticatedUser = null;
+        $verifiedPassword = false;
 
         // 1. Try database-backed users table via ORM first
         try {
             $dbUser = User::findByUsername($username);
-            if (
-                $dbUser !== null &&
-                ($dbUser['role'] ?? '') === 'admin' &&
-                password_verify($password, (string) ($dbUser['password_hash'] ?? ''))
-            ) {
-                $authenticatedUser = (string) $dbUser['username'];
+            if ($dbUser !== null && ($dbUser['role'] ?? '') === 'admin') {
+                $storedHash = (string) ($dbUser['password_hash'] ?? '');
+                $verifiedPassword = true;
+
+                if (Password::verify($password, $storedHash)) {
+                    $authenticatedUser = (string) $dbUser['username'];
+                    if (Password::needsRehash($storedHash)) {
+                        User::update((int) $dbUser['id'], ['password_hash' => Password::hash($password)]);
+                    }
+                } elseif (Password::verifyLegacy($password, $storedHash)) {
+                    // Transparently upgrade legacy un-peppered hash to APP_KEY + Argon2id
+                    $authenticatedUser = (string) $dbUser['username'];
+                    User::update((int) $dbUser['id'], ['password_hash' => Password::hash($password)]);
+                }
             }
         } catch (Throwable) {
             // Fall through to .env credentials if DB is unavailable
@@ -105,14 +129,21 @@ class Auth
             $expectedUser = (string) env('ADMIN_USER', '');
             $expectedHash = (string) env('ADMIN_PASSWORD_HASH', '');
 
-            if (
-                $expectedUser !== '' &&
-                $expectedHash !== '' &&
-                hash_equals($expectedUser, $username) &&
-                password_verify($password, $expectedHash)
-            ) {
-                $authenticatedUser = $expectedUser;
+            if ($expectedUser !== '' && $expectedHash !== '') {
+                $userMatches = hash_equals($expectedUser, $username);
+                $verifiedPassword = true;
+                $passMatches = Password::verify($password, $expectedHash)
+                    || Password::verifyLegacy($password, $expectedHash);
+
+                if ($passMatches && $userMatches) {
+                    $authenticatedUser = $expectedUser;
+                }
             }
+        }
+
+        // Equalize response timing when username does not exist (prevents username enumeration)
+        if (!$verifiedPassword) {
+            password_verify($password, self::DUMMY_HASH);
         }
 
         if ($authenticatedUser === null) {
@@ -127,6 +158,38 @@ class Auth
         $_SESSION['_admin_user'] = $authenticatedUser;
 
         return ['ok' => true, 'error' => null];
+    }
+
+    /**
+     * Verify the current password for an authenticated admin before allowing password rotation.
+     */
+    public static function verifyCurrentPassword(string $username, string $password): bool
+    {
+        if ($username === '' || $password === '') {
+            return false;
+        }
+
+        try {
+            $dbUser = User::findByUsername($username);
+            if ($dbUser !== null && ($dbUser['role'] ?? '') === 'admin') {
+                $hash = (string) ($dbUser['password_hash'] ?? '');
+                if (Password::verify($password, $hash) || Password::verifyLegacy($password, $hash)) {
+                    return true;
+                }
+            }
+        } catch (Throwable) {
+            // Fall back to .env
+        }
+
+        $expectedUser = (string) env('ADMIN_USER', '');
+        $expectedHash = (string) env('ADMIN_PASSWORD_HASH', '');
+
+        if ($expectedUser !== '' && $expectedHash !== '' && hash_equals($expectedUser, $username)) {
+            return Password::verify($password, $expectedHash)
+                || Password::verifyLegacy($password, $expectedHash);
+        }
+
+        return false;
     }
 
     /**
@@ -169,11 +232,53 @@ class Auth
         ];
     }
 
+    /**
+     * Remove expired or stale rate-limit JSON files from storage/rate_limits/.
+     */
+    public static function pruneRateLimits(int $maxAgeSeconds = self::LOCKOUT_SECONDS): int
+    {
+        $dir = STORAGE_PATH . '/rate_limits';
+        if (!is_dir($dir)) {
+            return 0;
+        }
+
+        $now = time();
+        $removed = 0;
+
+        foreach (glob($dir . '/login_*.json') ?: [] as $file) {
+            if (!is_file($file)) {
+                continue;
+            }
+
+            $raw = @file_get_contents($file);
+            $decoded = is_string($raw) ? json_decode($raw, true) : null;
+            $lockedUntil = is_array($decoded) ? (int) ($decoded['locked_until'] ?? 0) : 0;
+            $mtime = @filemtime($file) ?: 0;
+
+            $expiredLock = ($lockedUntil > 0 && $lockedUntil <= $now);
+            $staleAttempt = ($lockedUntil === 0 && ($now - $mtime) >= $maxAgeSeconds);
+            $corrupted = !is_array($decoded);
+
+            if ($expiredLock || $staleAttempt || $corrupted) {
+                if (@unlink($file)) {
+                    $removed++;
+                }
+            }
+        }
+
+        return $removed;
+    }
+
     private static function recordFailure(): void
     {
         $dir = STORAGE_PATH . '/rate_limits';
         if (!is_dir($dir)) {
             @mkdir($dir, 0750, true);
+        }
+
+        // Opportunistic periodic cleanup (~5% of failed logins)
+        if (random_int(1, 20) === 1) {
+            self::pruneRateLimits();
         }
 
         $record = self::readAttempts();

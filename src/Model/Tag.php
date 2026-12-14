@@ -68,6 +68,21 @@ class Tag extends Model
     }
 
     /**
+     * Delete orphan tags that are no longer attached to any post.
+     */
+    public static function pruneUnused(): int
+    {
+        $stmt = self::pdo()->prepare(
+            'DELETE t FROM `tags` t
+             LEFT JOIN `post_tags` pt ON pt.`tag_id` = t.`id`
+             WHERE pt.`post_id` IS NULL'
+        );
+        $stmt->execute();
+
+        return $stmt->rowCount();
+    }
+
+    /**
      * Replace the tag assignments for a post inside a transaction.
      *
      * @param array<int, int> $tagIds

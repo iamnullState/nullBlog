@@ -22,7 +22,9 @@ $isRich = ($editorMode === 'richtext');
         <p style="margin: 0;">
             Active Editor: <span class="admin-badge"><?= View::e($isRich ? 'Rich Text' : 'Markdown') ?></span>
         </p>
-        <a class="admin-btn admin-btn-sm" href="/admin/settings">Change Editor Preference</a>
+        <a class="admin-btn admin-btn-icon" href="/admin/settings" title="Change Editor Preference" aria-label="Change Editor Preference">
+            <svg class="admin-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </a>
     </header>
 
     <?php if ($errors !== []): ?>
@@ -42,7 +44,7 @@ $isRich = ($editorMode === 'richtext');
 
         <label class="admin-field">
             <span>Title</span>
-            <input class="admin-input" type="text" name="title" maxlength="255" value="<?= View::e((string) ($post['title'] ?? '')) ?>" required>
+            <input class="admin-input" type="text" name="title" maxlength="255" value="<?= View::e((string) ($post['title'] ?? '')) ?>" <?= empty($isEdit) ? 'data-auto-slug' : '' ?> required>
         </label>
 
         <label class="admin-field">
@@ -75,7 +77,9 @@ $isRich = ($editorMode === 'richtext');
                     <span class="featured-picker-summary" data-featured-summary>
                         <?= $featuredMediaLabel !== '' ? View::e($featuredMediaLabel) : 'None selected' ?>
                     </span>
-                    <button type="button" class="admin-btn admin-btn-sm" data-open-media-picker="featured">Choose Photo</button>
+                    <button type="button" class="admin-btn admin-btn-icon" data-open-media-picker="featured" title="Choose featured photo" aria-label="Choose featured photo">
+                        <svg class="admin-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                    </button>
                 </div>
             </div>
         </div>
@@ -104,6 +108,10 @@ $isRich = ($editorMode === 'richtext');
                     <option value="draft" <?= (($post['status'] ?? 'draft') === 'draft') ? 'selected' : '' ?>>Draft</option>
                     <option value="published" <?= (($post['status'] ?? '') === 'published') ? 'selected' : '' ?>>Published</option>
                 </select>
+                <label style="display: inline-flex; align-items: center; gap: 0.45rem; margin-top: 0.4rem; font-size: 0.84rem; cursor: pointer;">
+                    <input type="checkbox" name="is_pinned" value="1" <?= !empty($post['is_pinned']) ? 'checked' : '' ?>>
+                    <span>Pin post to top of blog</span>
+                </label>
             </label>
         </div>
 
@@ -112,13 +120,13 @@ $isRich = ($editorMode === 'richtext');
             <div class="editor-wrap" data-editor-mode="<?= View::e($editorMode) ?>">
                 <div class="editor-toolbar" role="toolbar" aria-label="Sub-content formatting">
                     <?php if ($isRich): ?>
-                        <button type="button" data-cmd="bold">Bold</button>
-                        <button type="button" data-cmd="italic">Italic</button>
-                        <button type="button" data-cmd="createLink">Link</button>
+                        <button type="button" data-cmd="bold" title="Bold" aria-label="Bold"><svg class="admin-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h8a4 4 0 0 1 0 8H6z"/><path d="M6 12h9a4 4 0 0 1 0 8H6z"/></svg></button>
+                        <button type="button" data-cmd="italic" title="Italic" aria-label="Italic"><svg class="admin-icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="19" y1="4" x2="10" y2="4"/><line x1="14" y1="20" x2="5" y2="20"/><line x1="15" y1="4" x2="9" y2="20"/></svg></button>
+                        <button type="button" data-cmd="createLink" title="Link" aria-label="Insert link"><svg class="admin-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button>
                     <?php else: ?>
-                        <button type="button" data-md="bold">Bold</button>
-                        <button type="button" data-md="italic">Italic</button>
-                        <button type="button" data-md="link">Link</button>
+                        <button type="button" data-md="bold" title="Bold" aria-label="Bold"><svg class="admin-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h8a4 4 0 0 1 0 8H6z"/><path d="M6 12h9a4 4 0 0 1 0 8H6z"/></svg></button>
+                        <button type="button" data-md="italic" title="Italic" aria-label="Italic"><svg class="admin-icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="19" y1="4" x2="10" y2="4"/><line x1="14" y1="20" x2="5" y2="20"/><line x1="15" y1="4" x2="9" y2="20"/></svg></button>
+                        <button type="button" data-md="link" title="Link" aria-label="Insert link"><svg class="admin-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button>
                     <?php endif; ?>
                 </div>
                 <?php if ($isRich): ?>
@@ -138,23 +146,23 @@ $isRich = ($editorMode === 'richtext');
             <div class="editor-wrap" data-editor-mode="<?= View::e($editorMode) ?>">
                 <div class="editor-toolbar" role="toolbar" aria-label="Post content formatting">
                     <?php if ($isRich): ?>
-                        <button type="button" data-cmd="bold">Bold</button>
-                        <button type="button" data-cmd="italic">Italic</button>
-                        <button type="button" data-cmd="formatBlock" data-val="h2">H2</button>
-                        <button type="button" data-cmd="formatBlock" data-val="h3">H3</button>
-                        <button type="button" data-cmd="formatBlock" data-val="blockquote">Quote</button>
-                        <button type="button" data-cmd="insertUnorderedList">List</button>
-                        <button type="button" data-cmd="createLink">Link</button>
-                        <button type="button" data-cmd="insertImage">Image</button>
+                        <button type="button" data-cmd="bold" title="Bold" aria-label="Bold"><svg class="admin-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h8a4 4 0 0 1 0 8H6z"/><path d="M6 12h9a4 4 0 0 1 0 8H6z"/></svg></button>
+                        <button type="button" data-cmd="italic" title="Italic" aria-label="Italic"><svg class="admin-icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="19" y1="4" x2="10" y2="4"/><line x1="14" y1="20" x2="5" y2="20"/><line x1="15" y1="4" x2="9" y2="20"/></svg></button>
+                        <button type="button" data-cmd="formatBlock" data-val="h2" title="Heading 2" aria-label="Heading 2">H2</button>
+                        <button type="button" data-cmd="formatBlock" data-val="h3" title="Heading 3" aria-label="Heading 3">H3</button>
+                        <button type="button" data-cmd="formatBlock" data-val="blockquote" title="Blockquote" aria-label="Blockquote"><svg class="admin-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21c3 0 7-1 7-8V5H3v8h4c0 5-4 5-4 5"/><path d="M14 21c3 0 7-1 7-8V5h-7v8h4c0 5-4 5-4 5"/></svg></button>
+                        <button type="button" data-cmd="insertUnorderedList" title="Bulleted list" aria-label="Bulleted list"><svg class="admin-icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg></button>
+                        <button type="button" data-cmd="createLink" title="Link" aria-label="Insert link"><svg class="admin-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button>
+                        <button type="button" data-cmd="insertImage" title="Insert image" aria-label="Insert image"><svg class="admin-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></button>
                     <?php else: ?>
-                        <button type="button" data-md="bold">Bold</button>
-                        <button type="button" data-md="italic">Italic</button>
-                        <button type="button" data-md="h2">H2</button>
-                        <button type="button" data-md="quote">Quote</button>
-                        <button type="button" data-md="list">List</button>
-                        <button type="button" data-md="code">Code</button>
-                        <button type="button" data-md="link">Link</button>
-                        <button type="button" data-md="image">Image</button>
+                        <button type="button" data-md="bold" title="Bold" aria-label="Bold"><svg class="admin-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h8a4 4 0 0 1 0 8H6z"/><path d="M6 12h9a4 4 0 0 1 0 8H6z"/></svg></button>
+                        <button type="button" data-md="italic" title="Italic" aria-label="Italic"><svg class="admin-icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="19" y1="4" x2="10" y2="4"/><line x1="14" y1="20" x2="5" y2="20"/><line x1="15" y1="4" x2="9" y2="20"/></svg></button>
+                        <button type="button" data-md="h2" title="Heading 2" aria-label="Heading 2">H2</button>
+                        <button type="button" data-md="quote" title="Blockquote" aria-label="Blockquote"><svg class="admin-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21c3 0 7-1 7-8V5H3v8h4c0 5-4 5-4 5"/><path d="M14 21c3 0 7-1 7-8V5h-7v8h4c0 5-4 5-4 5"/></svg></button>
+                        <button type="button" data-md="list" title="List" aria-label="Bulleted list"><svg class="admin-icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg></button>
+                        <button type="button" data-md="code" title="Code block" aria-label="Code block"><svg class="admin-icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg></button>
+                        <button type="button" data-md="link" title="Link" aria-label="Insert link"><svg class="admin-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button>
+                        <button type="button" data-md="image" title="Insert image" aria-label="Insert image"><svg class="admin-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></button>
                     <?php endif; ?>
                 </div>
                 <?php if ($isRich): ?>
@@ -167,6 +175,7 @@ $isRich = ($editorMode === 'richtext');
                     <?= $isRich ? '' : 'required' ?>
                 ><?= View::e((string) ($post['content'] ?? '')) ?></textarea>
             </div>
+            <small data-word-counter style="color: var(--admin-muted); font-size: 0.78rem; margin-top: 0.25rem;" aria-live="polite">0 words · 1 min read</small>
         </div>
 
         <?php Hooks::doAction('admin.post.form.fields', $post); ?>
@@ -185,16 +194,22 @@ $isRich = ($editorMode === 'richtext');
             <h2 id="offcanvas-media-title" style="margin: 0; font-size: 1.05rem;">Media Library</h2>
             <p style="margin: 0.15rem 0 0; font-size: 0.8rem; color: var(--admin-muted);">Newest uploads first.</p>
         </div>
-        <div style="display: flex; gap: 0.4rem;">
-            <button type="button" class="admin-btn admin-btn-sm" data-media-offcanvas-refresh>Refresh</button>
-            <button type="button" class="admin-btn admin-btn-sm" data-media-offcanvas-close aria-label="Close media panel">Close</button>
+        <div class="admin-btn-group">
+            <button type="button" class="admin-btn admin-btn-icon" data-media-offcanvas-refresh title="Refresh media" aria-label="Refresh media">
+                <svg class="admin-icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            </button>
+            <button type="button" class="admin-btn admin-btn-icon" data-media-offcanvas-close title="Close media panel" aria-label="Close media panel">
+                <svg class="admin-icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
         </div>
     </header>
     <div class="offcanvas-body">
         <section class="offcanvas-featured-section" data-offcanvas-featured aria-labelledby="offcanvas-featured-heading">
             <header style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
                 <h3 id="offcanvas-featured-heading" style="margin: 0; font-size: 0.9rem;">Featured Photo</h3>
-                <button type="button" class="admin-btn admin-btn-sm" data-featured-clear hidden>Clear</button>
+                <button type="button" class="admin-btn admin-btn-icon" data-featured-clear title="Clear featured photo" aria-label="Clear featured photo" hidden>
+                    <svg class="admin-icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
             </header>
             <div data-offcanvas-featured-slot aria-live="polite">
                 <p class="offcanvas-featured-empty">No featured photo selected.</p>

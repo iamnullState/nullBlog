@@ -6,7 +6,8 @@ use App\Core\View;
 
 $rawVariant = $variant ?? 'default';
 $variant = in_array($rawVariant, ['default', 'accent', 'muted'], true) ? $rawVariant : 'default';
-$class = 'badge' . ($variant !== 'default' ? ' badge-' . $variant : '');
+$extra = trim((string) ($extraClass ?? ''));
+$class = 'badge' . ($variant !== 'default' ? ' badge-' . $variant : '') . ($extra !== '' ? ' ' . $extra : '');
 ?>
 <?php if (!empty($href)): ?>
     <a class="<?= View::e($class) ?>" href="<?= View::e($href) ?>"><?= View::e($label ?? '') ?></a>

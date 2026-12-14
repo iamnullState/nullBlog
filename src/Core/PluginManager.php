@@ -61,6 +61,7 @@ class PluginManager
     public static function install(string $slug): void
     {
         $manifest = self::findManifestOrFail($slug);
+        self::assertPhpRequirement($manifest);
         $instance = self::instantiate($manifest);
 
         $pdo = Database::connection();
@@ -95,7 +96,8 @@ class PluginManager
             throw new RuntimeException("Plugin '{$slug}' must be installed before activation.");
         }
 
-        self::findManifestOrFail($slug);
+        $manifest = self::findManifestOrFail($slug);
+        self::assertPhpRequirement($manifest);
         Plugin::update((int) $existing['id'], ['status' => 'active']);
     }
 
@@ -145,16 +147,24 @@ class PluginManager
             return;
         }
 
-        $discovered = self::discover();
-
         foreach ($activeRows as $row) {
             $slug = (string) ($row['slug'] ?? '');
-            $manifest = $discovered[$slug] ?? null;
+            if (!preg_match('/^[a-z0-9-]+$/', $slug)) {
+                continue;
+            }
+
+            $manifestFile = PLUGIN_PATH . '/' . $slug . '/plugin.json';
+            if (!is_file($manifestFile)) {
+                continue;
+            }
+
+            $manifest = self::readManifest($manifestFile, $slug);
             if ($manifest === null) {
                 continue;
             }
 
             try {
+                self::assertPhpRequirement($manifest);
                 $instance = self::instantiate($manifest);
                 $instance->boot($router);
             } catch (Throwable $e) {
@@ -191,6 +201,29 @@ class PluginManager
                 require_once $file;
             }
         });
+    }
+
+    /**
+     * Verify the runtime PHP version satisfies a plugin's requires_php constraint (e.g. ">=8.4" or "8.4").
+     *
+     * @param array<string, mixed> $manifest
+     */
+    private static function assertPhpRequirement(array $manifest): void
+    {
+        $req = trim((string) ($manifest['requires_php'] ?? ''));
+        if ($req === '') {
+            return;
+        }
+
+        if (preg_match('/^(>=|<=|>|<|==|=)?\s*([0-9]+(?:\.[0-9]+){0,2})$/', $req, $m)) {
+            $op = ($m[1] === '' || $m[1] === '=') ? '>=' : $m[1];
+            $version = $m[2];
+            if (!version_compare(PHP_VERSION, $version, $op)) {
+                throw new RuntimeException(
+                    sprintf("Plugin '%s' requires PHP %s %s (running %s).", $manifest['slug'], $op, $version, PHP_VERSION)
+                );
+            }
+        }
     }
 
     /**

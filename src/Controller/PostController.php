@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Core\Auth;
 use App\Core\Controller;
 use App\Core\Security;
 use App\Model\Post;
@@ -34,12 +35,28 @@ class PostController extends Controller
             $error = $debug ? $e->getMessage() : 'Posts are temporarily unavailable.';
         }
 
+        $queryParams = [];
+        if ($search !== '') {
+            $queryParams['q'] = $search;
+        }
+        if ($categorySlug !== null) {
+            $queryParams['category'] = $categorySlug;
+        }
+        if ($tagSlug !== null) {
+            $queryParams['tag'] = $tagSlug;
+        }
+        $paginationBaseUrl = '/posts' . ($queryParams !== [] ? '?' . http_build_query($queryParams) : '');
+
         $this->render('posts/index', [
-            'title'       => 'Posts',
-            'posts'       => $posts,
-            'currentPage' => $currentPage,
-            'totalPages'  => $totalPages,
-            'error'       => $error,
+            'title'             => 'Posts',
+            'posts'             => $posts,
+            'currentPage'       => $currentPage,
+            'totalPages'        => $totalPages,
+            'error'             => $error,
+            'search'            => $search,
+            'categorySlug'      => $categorySlug,
+            'tagSlug'           => $tagSlug,
+            'paginationBaseUrl' => $paginationBaseUrl,
         ]);
     }
 
@@ -64,9 +81,27 @@ class PostController extends Controller
             return;
         }
 
+        // Prevent unauthenticated visitors from viewing unpublished draft posts
+        $isDraftPreview = (($post['status'] ?? 'draft') !== 'published');
+        if ($isDraftPreview && !Auth::check()) {
+            $this->notFound('The requested post could not be found.');
+            return;
+        }
+
+        $adjacent = ['prev' => null, 'next' => null];
+        if (!$isDraftPreview) {
+            try {
+                $adjacent = Post::adjacentPublished($post);
+            } catch (Throwable) {
+                // Non-fatal
+            }
+        }
+
         $this->render('posts/show', [
-            'title' => (string) ($post['title'] ?? 'Post'),
-            'post'  => $post,
+            'title'          => (string) ($post['title'] ?? 'Post'),
+            'post'           => $post,
+            'isDraftPreview' => $isDraftPreview,
+            'adjacent'       => $adjacent,
         ]);
     }
 }

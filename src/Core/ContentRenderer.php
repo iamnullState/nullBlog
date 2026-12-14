@@ -15,6 +15,7 @@ class ContentRenderer
         'p', 'br', 'strong', 'b', 'em', 'i', 'u', 's',
         'h2', 'h3', 'h4', 'ul', 'ol', 'li',
         'blockquote', 'pre', 'code', 'hr', 'a', 'img',
+        'table', 'thead', 'tbody', 'tr', 'th', 'td',
     ];
 
     /** @var array<int, string> */
@@ -96,10 +97,12 @@ class ContentRenderer
         }
 
         $lines = explode("\n", $markdown);
+        $lineCount = count($lines);
         $html = [];
         $inCodeBlock = false;
         $codeLines = [];
-        $inList = false;
+        $listType = null; // 'ul' | 'ol' | null
+        $blockquoteLines = [];
         $paragraph = [];
 
         $flushParagraph = static function () use (&$paragraph, &$html): void {
@@ -109,17 +112,27 @@ class ContentRenderer
             }
         };
 
-        $closeList = static function () use (&$inList, &$html): void {
-            if ($inList) {
-                $html[] = '</ul>';
-                $inList = false;
+        $closeList = static function () use (&$listType, &$html): void {
+            if ($listType !== null) {
+                $html[] = "</{$listType}>";
+                $listType = null;
             }
         };
 
-        foreach ($lines as $line) {
+        $flushBlockquote = static function () use (&$blockquoteLines, &$html): void {
+            if ($blockquoteLines !== []) {
+                $html[] = '<blockquote><p>' . self::renderInlineMarkdown(implode("\n", $blockquoteLines)) . '</p></blockquote>';
+                $blockquoteLines = [];
+            }
+        };
+
+        for ($idx = 0; $idx < $lineCount; $idx++) {
+            $line = $lines[$idx];
+
             if (str_starts_with(trim($line), '```')) {
                 $flushParagraph();
                 $closeList();
+                $flushBlockquote();
                 if ($inCodeBlock) {
                     $html[] = '<pre><code>' . View::e(implode("\n", $codeLines)) . '</code></pre>';
                     $codeLines = [];
@@ -140,12 +153,51 @@ class ContentRenderer
             if ($trimmed === '') {
                 $flushParagraph();
                 $closeList();
+                $flushBlockquote();
+                continue;
+            }
+
+            // GFM Markdown table: header row followed by | --- | --- | separator row
+            if (
+                str_contains($trimmed, '|') &&
+                ($idx + 1) < $lineCount &&
+                self::isMarkdownTableSeparator(trim($lines[$idx + 1]))
+            ) {
+                $flushParagraph();
+                $closeList();
+                $flushBlockquote();
+
+                $headers = self::parseMarkdownTableRow($trimmed);
+                $idx += 2; // Skip header and separator
+                $rows = [];
+                while ($idx < $lineCount && trim($lines[$idx]) !== '' && str_contains($lines[$idx], '|')) {
+                    $rows[] = self::parseMarkdownTableRow(trim($lines[$idx]));
+                    $idx++;
+                }
+                $idx--; // Compensate for outer for-loop increment
+
+                $tableHtml = '<table><thead><tr>';
+                foreach ($headers as $cell) {
+                    $tableHtml .= '<th scope="col">' . self::renderInlineMarkdown($cell) . '</th>';
+                }
+                $tableHtml .= '</tr></thead><tbody>';
+                $colCount = count($headers);
+                foreach ($rows as $rowCells) {
+                    $tableHtml .= '<tr>';
+                    for ($c = 0; $c < $colCount; $c++) {
+                        $tableHtml .= '<td>' . self::renderInlineMarkdown($rowCells[$c] ?? '') . '</td>';
+                    }
+                    $tableHtml .= '</tr>';
+                }
+                $tableHtml .= '</tbody></table>';
+                $html[] = $tableHtml;
                 continue;
             }
 
             if (preg_match('/^---+$|^\*\*\*+$/', $trimmed)) {
                 $flushParagraph();
                 $closeList();
+                $flushBlockquote();
                 $html[] = '<hr>';
                 continue;
             }
@@ -153,6 +205,7 @@ class ContentRenderer
             if (preg_match('/^(#{1,4})\s+(.+)$/', $trimmed, $m)) {
                 $flushParagraph();
                 $closeList();
+                $flushBlockquote();
                 $level = min(4, max(2, strlen($m[1]) + 1));
                 $html[] = "<h{$level}>" . self::renderInlineMarkdown($m[2]) . "</h{$level}>";
                 continue;
@@ -161,15 +214,29 @@ class ContentRenderer
             if (preg_match('/^>\s?(.*)$/', $trimmed, $m)) {
                 $flushParagraph();
                 $closeList();
-                $html[] = '<blockquote><p>' . self::renderInlineMarkdown($m[1]) . '</p></blockquote>';
+                $blockquoteLines[] = $m[1];
                 continue;
             }
 
+            $flushBlockquote();
+
             if (preg_match('/^[-*]\s+(.+)$/', $trimmed, $m)) {
                 $flushParagraph();
-                if (!$inList) {
+                if ($listType !== 'ul') {
+                    $closeList();
                     $html[] = '<ul>';
-                    $inList = true;
+                    $listType = 'ul';
+                }
+                $html[] = '<li>' . self::renderInlineMarkdown($m[1]) . '</li>';
+                continue;
+            }
+
+            if (preg_match('/^\d+\.\s+(.+)$/', $trimmed, $m)) {
+                $flushParagraph();
+                if ($listType !== 'ol') {
+                    $closeList();
+                    $html[] = '<ol>';
+                    $listType = 'ol';
                 }
                 $html[] = '<li>' . self::renderInlineMarkdown($m[1]) . '</li>';
                 continue;
@@ -184,21 +251,58 @@ class ContentRenderer
         }
         $flushParagraph();
         $closeList();
+        $flushBlockquote();
 
         return implode("\n", $html);
+    }
+
+    private static function isMarkdownTableSeparator(string $line): bool
+    {
+        $clean = trim($line, '| ');
+        if ($clean === '' || !str_contains($line, '-')) {
+            return false;
+        }
+
+        return (bool) preg_match('/^:?-{3,}:?(?:\s*\|\s*:?-{3,}:?)*$/', $clean);
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private static function parseMarkdownTableRow(string $line): array
+    {
+        $trimmed = trim($line);
+        if (str_starts_with($trimmed, '|')) {
+            $trimmed = substr($trimmed, 1);
+        }
+        if (str_ends_with($trimmed, '|')) {
+            $trimmed = substr($trimmed, 0, -1);
+        }
+
+        return array_map('trim', explode('|', $trimmed));
     }
 
     private static function renderInlineMarkdown(string $text): string
     {
         $escaped = View::e($text);
+        $placeholders = [];
+        $stash = static function (string $html) use (&$placeholders): string {
+            $token = "\x00PH" . count($placeholders) . "\x00";
+            $placeholders[$token] = $html;
+            return $token;
+        };
 
-        // Inline code
-        $escaped = (string) preg_replace('/`([^`]+)`/', '<code>$1</code>', $escaped);
+        // Inline code (stashed so *, **, and []() inside code spans are never transformed)
+        $escaped = (string) preg_replace_callback(
+            '/`([^`]+)`/',
+            static fn(array $m): string => $stash('<code>' . $m[1] . '</code>'),
+            $escaped
+        );
 
         // Images: ![alt](url) with optional {.img-fluid .size-normal .align-center .float-none}
         $escaped = (string) preg_replace_callback(
             '/!\[([^\]]*)\]\(([^)\s]+)\)(?:\{([^}]*)\})?/',
-            static function (array $m): string {
+            static function (array $m) use ($stash): string {
                 $url = self::sanitizeUrl(html_entity_decode($m[2], ENT_QUOTES, 'UTF-8'), true);
                 if ($url === null) {
                     return $m[0];
@@ -210,7 +314,7 @@ class ContentRenderer
                         $classAttr = ' class="' . View::e($cleanClasses) . '"';
                     }
                 }
-                return '<img src="' . View::e($url) . '" alt="' . $m[1] . '"' . $classAttr . '>';
+                return $stash('<img src="' . View::e($url) . '" alt="' . $m[1] . '"' . $classAttr . '>');
             },
             $escaped
         );
@@ -218,13 +322,13 @@ class ContentRenderer
         // Links: [text](url)
         $escaped = (string) preg_replace_callback(
             '/\[([^\]]+)\]\(([^)\s]+)\)/',
-            static function (array $m): string {
+            static function (array $m) use ($stash): string {
                 $url = self::sanitizeUrl(html_entity_decode($m[2], ENT_QUOTES, 'UTF-8'), false);
                 if ($url === null) {
                     return $m[1];
                 }
                 $rel = str_starts_with($url, '/') ? '' : ' rel="noopener noreferrer"';
-                return '<a href="' . View::e($url) . '"' . $rel . '>' . $m[1] . '</a>';
+                return $stash('<a href="' . View::e($url) . '"' . $rel . '>' . $m[1] . '</a>');
             },
             $escaped
         );
@@ -232,6 +336,10 @@ class ContentRenderer
         // Bold and italic
         $escaped = (string) preg_replace('/\*\*([^*]+)\*\*/', '<strong>$1</strong>', $escaped);
         $escaped = (string) preg_replace('/\*([^*]+)\*/', '<em>$1</em>', $escaped);
+
+        if ($placeholders !== []) {
+            $escaped = strtr($escaped, $placeholders);
+        }
 
         return nl2br($escaped);
     }
@@ -278,6 +386,8 @@ class ContentRenderer
             $attrNames[] = $attr->name;
         }
 
+        $enforceExternalRel = false;
+
         foreach ($attrNames as $name) {
             $lower = strtolower($name);
 
@@ -288,7 +398,7 @@ class ContentRenderer
                 } else {
                     $el->setAttribute('href', $safe);
                     if (!str_starts_with($safe, '/')) {
-                        $el->setAttribute('rel', 'noopener noreferrer');
+                        $enforceExternalRel = true;
                     }
                 }
                 continue;
@@ -305,7 +415,7 @@ class ContentRenderer
             }
 
             if ($tag === 'img' && $lower === 'alt') {
-                $el->setAttribute('alt', trim(substr($el->getAttribute($name), 0, 255)));
+                $el->setAttribute('alt', trim(mb_substr($el->getAttribute($name), 0, 255)));
                 continue;
             }
 
@@ -320,6 +430,10 @@ class ContentRenderer
             }
 
             $el->removeAttribute($name);
+        }
+
+        if ($enforceExternalRel) {
+            $el->setAttribute('rel', 'noopener noreferrer');
         }
     }
 

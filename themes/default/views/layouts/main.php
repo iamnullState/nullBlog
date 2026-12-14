@@ -18,6 +18,11 @@ $pageContext = [
     'post'  => $post ?? null,
     'site'  => $site,
 ];
+$canonicalScheme = Security::isHttps() ? 'https' : 'http';
+$canonicalHost = preg_replace('/[^a-zA-Z0-9.\-:]/', '', trim((string) ($_SERVER['HTTP_HOST'] ?? 'localhost'))) ?: 'localhost';
+$canonicalPath = parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH);
+$canonicalPath = is_string($canonicalPath) && $canonicalPath !== '' ? $canonicalPath : '/';
+$canonicalUrl = $canonicalScheme . '://' . $canonicalHost . $canonicalPath;
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -25,6 +30,9 @@ $pageContext = [
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= View::e($pageTitle) ?></title>
+    <link rel="canonical" href="<?= View::e($canonicalUrl) ?>">
+    <link rel="alternate" type="application/rss+xml" title="<?= View::e($appName) ?> RSS" href="/feed.xml">
+    <link rel="alternate" type="application/feed+json" title="<?= View::e($appName) ?> JSON Feed" href="/feed.json">
     <script nonce="<?= View::e(Security::cspNonce()) ?>">
         (function () {
             var m = null;
@@ -84,6 +92,8 @@ $pageContext = [
                         <?php endif; ?>
                         <li><a href="/admin">Admin</a></li>
                     </ul>
+
+                    <?php View::partial('partials/footer', ['appName' => $appName]); ?>
                 </nav>
             </header>
 
@@ -91,8 +101,6 @@ $pageContext = [
                 <main id="main-content" tabindex="-1">
                     <?= $content ?>
                 </main>
-
-                <?php View::partial('partials/footer', ['appName' => $appName]); ?>
             </div>
         </div>
     </div>

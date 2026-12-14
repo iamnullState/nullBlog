@@ -36,7 +36,7 @@ Required fields: `slug`, `name`, `namespace`, `entry`.
 }
 ```
 
-`PluginManager` registers a PSR-4 autoloader mapping `namespace` to `plugins/<slug>/src/` when installing, uninstalling, or booting active plugins.
+`PluginManager` registers a PSR-4 autoloader mapping `namespace` to `plugins/<slug>/src/` when installing, uninstalling, or booting active plugins, and enforces `requires_php` version constraints (e.g., `"8.4"` or `">=8.4"`) during install, activation, and boot.
 
 ## 3. Entry Class (`App\Core\PluginInterface`)
 
@@ -144,9 +144,10 @@ View::renderPlugin(
 ```
 
 - **Frontend views**: keep defaults (`$layout = 'layouts/main'`, `$themed = true`) so the active frontend theme and light/dark mode wrap your plugin output.
-- **Admin views**: pass `$layout = 'admin/layout'` and `$themed = false` so the static Admin UI wraps your plugin page.
+- **Admin views**: pass `$layout = 'admin/layout'` and `$themed = false` so the static sharp-cornered Admin UI wraps your plugin page. Reuse `.admin-card`, `.admin-table-wrap`, `.admin-btn`, `.admin-btn-icon`, `.admin-icon`, and `.admin-btn-group` for visual consistency.
 - Escape all dynamic output with `View::e($value)`.
 - Format timestamps in 24-hour format with `App\Model\Post::formatTimestamp($ts)`.
+- Surface lifecycle or action errors using `Session::flash()` rather than URL query parameters.
 
 ### Plugin Settings Tab Convention
 
@@ -236,7 +237,7 @@ Hooks::addFilter('admin.dashboard.widgets', static function (array $widgets): ar
 ## 9. Reference Example
 
 See `plugins/seo-audit/` for a complete working plugin implementing:
-- `plugin.json` manifest
+- `plugin.json` manifest with `requires_php`
 - Custom PDO table (`plg_seo_audits`) created on install and dropped on uninstall
-- `admin.nav` sidebar registration and `post.saved` automatic auditing
-- Protected admin routes (`/admin/seo-audit`, `/admin/seo-audit/run`) rendered with `View::renderPlugin()`
+- `admin.nav` sidebar registration, `admin.dashboard.widgets` dashboard card, `frontend.head` SEO/Open Graph meta tags, and `post.saved` automatic auditing
+- Tabbed admin UI (`/admin/seo-audit` + `/admin/seo-audit?tab=settings`) and protected `POST` routes (`/admin/seo-audit/run`, `/admin/seo-audit/settings`) rendered with `View::renderPlugin()`

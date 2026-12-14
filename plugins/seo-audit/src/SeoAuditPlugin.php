@@ -8,6 +8,7 @@ use App\Core\Auth;
 use App\Core\Hooks;
 use App\Core\PluginInterface;
 use App\Core\Router;
+use App\Core\Security;
 use App\Core\View;
 use App\Model\Setting;
 use PDO;
@@ -99,7 +100,11 @@ class SeoAuditPlugin implements PluginInterface
             echo '<meta property="og:type" content="article">' . "\n";
 
             if (!empty($post['featured_media']['relative_path'])) {
-                echo '<meta property="og:image" content="' . View::e((string) $post['featured_media']['relative_path']) . '">' . "\n";
+                $scheme = Security::isHttps() ? 'https' : 'http';
+                $host = preg_replace('/[^a-zA-Z0-9.\-:]/', '', trim((string) ($_SERVER['HTTP_HOST'] ?? 'localhost'))) ?: 'localhost';
+                $imgPath = (string) $post['featured_media']['relative_path'];
+                $imgUrl = str_starts_with($imgPath, 'http') ? $imgPath : ($scheme . '://' . $host . $imgPath);
+                echo '<meta property="og:image" content="' . View::e($imgUrl) . '">' . "\n";
             }
         });
 

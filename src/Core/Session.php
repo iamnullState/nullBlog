@@ -78,6 +78,33 @@ class Session
     }
 
     /**
+     * Store a one-time flash message in the session.
+     */
+    public static function flash(string $key, string $message): void
+    {
+        self::start();
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            $_SESSION['_flash'][$key] = $message;
+        }
+    }
+
+    /**
+     * Retrieve and remove a one-time flash message from the session.
+     */
+    public static function getFlash(string $key): ?string
+    {
+        self::start();
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            return null;
+        }
+
+        $value = $_SESSION['_flash'][$key] ?? null;
+        unset($_SESSION['_flash'][$key]);
+
+        return is_string($value) && $value !== '' ? $value : null;
+    }
+
+    /**
      * Invalidate expired sessions after inactivity (OWASP-AUTHSM-002).
      */
     private static function enforceTimeout(): void
