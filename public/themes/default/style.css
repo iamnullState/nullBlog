@@ -237,6 +237,77 @@ body {
     font-weight: 700;
 }
 
+.site-nav-row {
+    display: flex;
+    align-items: center;
+    gap: 0.2rem;
+    width: 100%;
+}
+
+.site-nav-row > a {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.site-nav-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 36px;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--nav-color, var(--text));
+    cursor: pointer;
+    transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.site-nav-toggle:hover {
+    background: var(--surface);
+    border-color: var(--nav-color, var(--border));
+    color: var(--nav-color, var(--accent));
+}
+
+.site-nav-chevron {
+    width: 16px;
+    height: 16px;
+    display: block;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: transform 0.18s ease;
+}
+
+.site-nav-toggle[aria-expanded="true"] .site-nav-chevron {
+    transform: rotate(180deg);
+}
+
+.site-nav-sublist {
+    list-style: none;
+    margin: 0.2rem 0 0.25rem 0.75rem;
+    padding: 0 0 0 0.45rem;
+    border-left: 2px solid var(--nav-color, var(--border));
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+}
+
+.site-nav-sublist a {
+    min-height: 38px;
+    padding: 0.35rem 0.65rem;
+    font-size: 0.92rem;
+    font-weight: 600;
+}
+
+.site-nav-item.is-collapsed > .site-nav-sublist {
+    display: none;
+}
+
 @media (max-width: 768px) {
     .site-container {
         margin: 0 auto;
@@ -288,6 +359,20 @@ body {
 
     .site-nav.is-open {
         display: block;
+    }
+
+    .site-nav-item.has-children > .site-nav-sublist {
+        display: none;
+    }
+
+    .site-nav-item.has-children.is-expanded > .site-nav-sublist {
+        display: flex;
+    }
+
+    .site-nav-toggle {
+        flex: 0 0 44px;
+        width: 44px;
+        height: 44px;
     }
 }
 
@@ -857,16 +942,17 @@ footer.site-footer {
 
 .post-feature-footer {
     display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 0.75rem;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.5rem;
     margin-top: 1rem;
-    flex-wrap: wrap;
 }
 
 .post-share-actions {
     display: inline-flex;
     align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
     gap: 0.35rem;
 }
 
@@ -917,6 +1003,7 @@ footer.site-footer {
     font-size: 0.85rem;
     font-weight: 700;
     color: var(--muted);
+    text-align: right;
 }
 
 /* Previous / Next Post Navigation */

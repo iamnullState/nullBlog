@@ -45,8 +45,7 @@ $pageContext = [
             <a class="retro-brand site-brand" href="/">[ <?= View::e($appName) ?> ]</a>
             <nav class="retro-nav" aria-label="Primary navigation">
                 <a href="/" <?= $currentPath === '/' ? 'aria-current="page"' : '' ?>>/home</a>
-                <a href="/posts" <?= str_starts_with($currentPath, '/posts') ? 'aria-current="page"' : '' ?>>/posts</a>
-                <a href="/about" <?= $currentPath === '/about' ? 'aria-current="page"' : '' ?>>/about</a>
+                <a href="/posts" <?= str_starts_with($currentPath, '/posts') ? 'aria-current="page"' : '' ?>>/content</a>
                 <?php if (is_array($pluginNav)): ?>
                     <?php foreach ($pluginNav as $item): ?>
                         <?php if (!empty($item['href']) && !empty($item['label'])): ?>
@@ -54,6 +53,7 @@ $pageContext = [
                         <?php endif; ?>
                     <?php endforeach; ?>
                 <?php endif; ?>
+                <a href="/about" <?= $currentPath === '/about' ? 'aria-current="page"' : '' ?>>/about</a>
                 <a href="/admin">/admin</a>
             </nav>
         </header>

@@ -77,19 +77,67 @@ $canonicalUrl = $canonicalScheme . '://' . $canonicalHost . $canonicalPath;
                 <nav id="default-primary-nav" class="site-nav" data-nav-menu aria-label="Primary navigation">
                     <ul class="site-nav-list">
                         <li><a href="/" <?= $currentPath === '/' ? 'aria-current="page"' : '' ?>>Home</a></li>
-                        <li><a href="/posts" <?= str_starts_with($currentPath, '/posts') ? 'aria-current="page"' : '' ?>>Posts</a></li>
-                        <li><a href="/about" <?= $currentPath === '/about' ? 'aria-current="page"' : '' ?>>About</a></li>
+                        <li><a href="/posts" <?= str_starts_with($currentPath, '/posts') ? 'aria-current="page"' : '' ?>>Content</a></li>
                         <?php if (is_array($pluginNav)): ?>
-                            <?php foreach ($pluginNav as $item): ?>
-                                <?php if (!empty($item['href']) && !empty($item['label'])): ?>
-                                    <li>
-                                        <a href="<?= View::e((string) $item['href']) ?>" <?= $currentPath === $item['href'] ? 'aria-current="page"' : '' ?>>
-                                            <?= View::e((string) $item['label']) ?>
-                                        </a>
+                            <?php
+                            $navContainsPath = static function (array $nodes, string $target) use (&$navContainsPath): bool {
+                                foreach ($nodes as $n) {
+                                    if (!empty($n['href']) && $n['href'] === $target) {
+                                        return true;
+                                    }
+                                    if (!empty($n['children']) && is_array($n['children']) && $navContainsPath($n['children'], $target)) {
+                                        return true;
+                                    }
+                                }
+                                return false;
+                            };
+
+                            $renderNavItems = static function (array $items, int $depth = 0) use (&$renderNavItems, &$navContainsPath, $currentPath): void {
+                                foreach ($items as $item) {
+                                    if (empty($item['href']) || empty($item['label'])) {
+                                        continue;
+                                    }
+                                    $href = (string) $item['href'];
+                                    $label = (string) $item['label'];
+                                    $children = (isset($item['children']) && is_array($item['children'])) ? $item['children'] : [];
+                                    $hasChildren = $children !== [];
+                                    $isActive = ($currentPath === $href);
+                                    $hasActiveChild = $hasChildren && $navContainsPath($children, $currentPath);
+                                    ?>
+                                    <li class="site-nav-item<?= $hasChildren ? ' has-children' : '' ?><?= $hasActiveChild ? ' has-active-child is-expanded' : '' ?>"<?= $hasChildren ? ' data-nav-group' : '' ?>>
+                                        <?php if ($hasChildren): ?>
+                                            <div class="site-nav-row">
+                                                <a href="<?= View::e($href) ?>" <?= $isActive ? 'aria-current="page"' : '' ?>>
+                                                    <?= View::e($label) ?>
+                                                </a>
+                                                <button
+                                                    type="button"
+                                                    class="site-nav-toggle"
+                                                    data-nav-subtoggle
+                                                    aria-expanded="<?= $hasActiveChild ? 'true' : 'false' ?>"
+                                                    aria-label="Toggle <?= View::e($label) ?> submenu"
+                                                    title="Toggle <?= View::e($label) ?> submenu"
+                                                >
+                                                    <svg class="site-nav-chevron" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                                                </button>
+                                            </div>
+                                            <ul class="site-nav-sublist" data-nav-sublist>
+                                                <?php $renderNavItems($children, $depth + 1); ?>
+                                            </ul>
+                                        <?php else: ?>
+                                            <a href="<?= View::e($href) ?>" <?= $isActive ? 'aria-current="page"' : '' ?>>
+                                                <?= View::e($label) ?>
+                                            </a>
+                                        <?php endif; ?>
                                     </li>
-                                <?php endif; ?>
-                            <?php endforeach; ?>
+                                    <?php
+                                }
+                            };
+
+                            $renderNavItems($pluginNav);
+                            ?>
                         <?php endif; ?>
+                        <li><a href="/about" <?= $currentPath === '/about' ? 'aria-current="page"' : '' ?>>About</a></li>
                         <li><a href="/admin">Admin</a></li>
                     </ul>
 

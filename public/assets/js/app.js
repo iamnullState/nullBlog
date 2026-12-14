@@ -335,6 +335,67 @@
         sync();
     }
 
+    // 7. Collapsible Parent / Child Sidebar Submenus
+    function initNavSubmenus() {
+        const groups = Array.from(document.querySelectorAll('[data-nav-group]'));
+        if (groups.length === 0) {
+            return;
+        }
+
+        const mobileMq = window.matchMedia ? window.matchMedia('(max-width: 768px)') : null;
+
+        const syncDefaults = () => {
+            const isMobile = mobileMq ? mobileMq.matches : window.innerWidth <= 768;
+            groups.forEach((group) => {
+                const btn = group.querySelector(':scope > .site-nav-row > [data-nav-subtoggle]');
+                if (!btn) {
+                    return;
+                }
+                if (group.hasAttribute('data-nav-user-toggled')) {
+                    return;
+                }
+                const hasActive = group.classList.contains('has-active-child');
+                if (isMobile) {
+                    const open = hasActive;
+                    group.classList.toggle('is-expanded', open);
+                    group.classList.remove('is-collapsed');
+                    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+                } else {
+                    group.classList.remove('is-collapsed');
+                    group.classList.add('is-expanded');
+                    btn.setAttribute('aria-expanded', 'true');
+                }
+            });
+        };
+
+        groups.forEach((group) => {
+            const btn = group.querySelector(':scope > .site-nav-row > [data-nav-subtoggle]');
+            if (!btn) {
+                return;
+            }
+            btn.addEventListener('click', () => {
+                const isMobile = mobileMq ? mobileMq.matches : window.innerWidth <= 768;
+                group.setAttribute('data-nav-user-toggled', '1');
+                if (isMobile) {
+                    const nextOpen = !group.classList.contains('is-expanded');
+                    group.classList.toggle('is-expanded', nextOpen);
+                    group.classList.toggle('is-collapsed', !nextOpen);
+                    btn.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+                } else {
+                    const nextCollapsed = !group.classList.contains('is-collapsed');
+                    group.classList.toggle('is-collapsed', nextCollapsed);
+                    group.classList.toggle('is-expanded', !nextCollapsed);
+                    btn.setAttribute('aria-expanded', nextCollapsed ? 'false' : 'true');
+                }
+            });
+        });
+
+        if (mobileMq && typeof mobileMq.addEventListener === 'function') {
+            mobileMq.addEventListener('change', syncDefaults);
+        }
+        syncDefaults();
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
         applyMode(getPreferredMode());
 
@@ -351,6 +412,7 @@
         });
 
         initMobileNav();
+        initNavSubmenus();
         initMediaModal();
         initCopyLink();
         initExpandTags();

@@ -729,6 +729,209 @@
         });
     }
 
+    function initPageOrderEditor() {
+        const editor = document.querySelector('[data-page-order-editor]');
+        if (!editor) {
+            return;
+        }
+
+        const list = editor.querySelector('[data-page-order-list]');
+        const parentSelect = document.querySelector('[data-page-parent-select]');
+        const orderInput = document.querySelector('[data-page-order-input]');
+        const treeInput = document.querySelector('[data-page-tree-input]');
+        const titleInput = document.querySelector('form.admin-form input[name="title"]');
+        const currentPageId = editor.getAttribute('data-current-page-id') || 'new';
+        const MAX_DEPTH = 4;
+
+        if (!list) {
+            return;
+        }
+
+        const getItems = () => Array.from(list.querySelectorAll('.page-order-item'));
+
+        const getDepth = (el) => Math.max(0, Math.min(MAX_DEPTH, parseInt(el.getAttribute('data-depth') || '0', 10) || 0));
+
+        const setDepth = (el, depth) => {
+            const clamped = Math.max(0, Math.min(MAX_DEPTH, depth));
+            el.setAttribute('data-depth', String(clamped));
+            el.style.setProperty('--depth', String(clamped));
+        };
+
+        const sync = () => {
+            const items = getItems();
+            const stack = [];
+            const payload = [];
+
+            items.forEach((item, index) => {
+                const maxAllowed = index === 0 ? 0 : Math.min(MAX_DEPTH, getDepth(items[index - 1]) + 1);
+                let depth = getDepth(item);
+                if (depth > maxAllowed) {
+                    depth = maxAllowed;
+                }
+                setDepth(item, depth);
+
+                while (stack.length > depth) {
+                    stack.pop();
+                }
+
+                const parentId = depth > 0 && stack[depth - 1] ? stack[depth - 1] : null;
+                const itemId = item.getAttribute('data-page-id') || 'new';
+                stack[depth] = itemId;
+
+                const outdentBtn = item.querySelector('[data-page-outdent]');
+                const indentBtn = item.querySelector('[data-page-indent]');
+                if (outdentBtn) {
+                    outdentBtn.disabled = depth <= 0;
+                }
+                if (indentBtn) {
+                    indentBtn.disabled = index === 0 || depth >= maxAllowed;
+                }
+
+                payload.push({
+                    id: itemId === 'new' ? 'new' : Number(itemId),
+                    parent_id: parentId === null ? null : (parentId === 'new' ? 'new' : Number(parentId)),
+                    nav_order: index + 1,
+                });
+
+                if (itemId === currentPageId) {
+                    if (orderInput) {
+                        orderInput.value = String(index + 1);
+                    }
+                    if (parentSelect) {
+                        const targetVal = parentId && parentId !== 'new' ? String(parentId) : '';
+                        if (parentSelect.value !== targetVal) {
+                            const hasOption = Array.from(parentSelect.options).some((opt) => opt.value === targetVal);
+                            if (hasOption) {
+                                parentSelect.value = targetVal;
+                            }
+                        }
+                    }
+                }
+            });
+
+            if (treeInput) {
+                treeInput.value = JSON.stringify(payload);
+            }
+        };
+
+        let draggedEl = null;
+
+        const clearDropMarks = () => {
+            getItems().forEach((el) => {
+                el.classList.remove('is-drop-before', 'is-drop-after');
+            });
+        };
+
+        list.addEventListener('dragstart', (e) => {
+            const item = e.target.closest('.page-order-item');
+            if (!item) {
+                return;
+            }
+            draggedEl = item;
+            item.classList.add('is-dragging');
+            if (e.dataTransfer) {
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('text/plain', item.getAttribute('data-page-id') || '');
+            }
+        });
+
+        list.addEventListener('dragend', () => {
+            if (draggedEl) {
+                draggedEl.classList.remove('is-dragging');
+                draggedEl = null;
+            }
+            clearDropMarks();
+            sync();
+        });
+
+        list.addEventListener('dragover', (e) => {
+            if (!draggedEl) {
+                return;
+            }
+            const target = e.target.closest('.page-order-item');
+            if (!target || target === draggedEl) {
+                return;
+            }
+            e.preventDefault();
+            clearDropMarks();
+            const rect = target.getBoundingClientRect();
+            const after = (e.clientY - rect.top) > (rect.height / 2);
+            target.classList.add(after ? 'is-drop-after' : 'is-drop-before');
+        });
+
+        list.addEventListener('drop', (e) => {
+            if (!draggedEl) {
+                return;
+            }
+            const target = e.target.closest('.page-order-item');
+            if (!target || target === draggedEl) {
+                return;
+            }
+            e.preventDefault();
+            const rect = target.getBoundingClientRect();
+            const after = (e.clientY - rect.top) > (rect.height / 2);
+            if (after) {
+                target.after(draggedEl);
+            } else {
+                target.before(draggedEl);
+            }
+            clearDropMarks();
+            sync();
+        });
+
+        list.addEventListener('click', (e) => {
+            const indentBtn = e.target.closest('[data-page-indent]');
+            const outdentBtn = e.target.closest('[data-page-outdent]');
+            const item = e.target.closest('.page-order-item');
+            if (!item || (!indentBtn && !outdentBtn)) {
+                return;
+            }
+            if (indentBtn) {
+                setDepth(item, getDepth(item) + 1);
+            } else if (outdentBtn) {
+                setDepth(item, getDepth(item) - 1);
+            }
+            sync();
+        });
+
+        if (parentSelect) {
+            parentSelect.addEventListener('change', () => {
+                const currentEl = list.querySelector(`.page-order-item[data-page-id="${CSS.escape(currentPageId)}"]`);
+                if (!currentEl) {
+                    return;
+                }
+                const chosenParent = parentSelect.value;
+                if (!chosenParent) {
+                    setDepth(currentEl, 0);
+                    list.appendChild(currentEl);
+                } else {
+                    const parentEl = list.querySelector(`.page-order-item[data-page-id="${CSS.escape(chosenParent)}"]`);
+                    if (parentEl) {
+                        const parentDepth = getDepth(parentEl);
+                        parentEl.after(currentEl);
+                        setDepth(currentEl, parentDepth + 1);
+                    }
+                }
+                sync();
+            });
+        }
+
+        if (titleInput) {
+            const labelEl = list.querySelector('[data-current-page-label]');
+            if (labelEl) {
+                const syncCurrentTitle = () => {
+                    const val = titleInput.value.trim();
+                    labelEl.textContent = val !== '' ? val : 'Untitled Page (this page)';
+                };
+                syncCurrentTitle();
+                titleInput.addEventListener('blur', syncCurrentTitle);
+                titleInput.addEventListener('change', syncCurrentTitle);
+            }
+        }
+
+        sync();
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
         mediaDrawer = createMediaDrawer();
 
@@ -750,5 +953,6 @@
         initAutoSlug();
         initWordCounter();
         initSaveShortcut();
+        initPageOrderEditor();
     });
 })();

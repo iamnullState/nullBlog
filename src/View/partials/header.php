@@ -12,8 +12,7 @@ $pluginNav = Hooks::applyFilter('frontend.nav', []);
     <a class="site-brand" href="/"><?= View::e($appName ?? 'nullBlog') ?></a>
     <nav class="site-nav" aria-label="Primary navigation">
         <a href="/" <?= $currentPath === '/' ? 'aria-current="page"' : '' ?>>Home</a>
-        <a href="/posts" <?= str_starts_with($currentPath, '/posts') ? 'aria-current="page"' : '' ?>>Posts</a>
-        <a href="/about" <?= $currentPath === '/about' ? 'aria-current="page"' : '' ?>>About</a>
+        <a href="/posts" <?= str_starts_with($currentPath, '/posts') ? 'aria-current="page"' : '' ?>>Content</a>
         <?php if (is_array($pluginNav)): ?>
             <?php foreach ($pluginNav as $item): ?>
                 <?php if (!empty($item['href']) && !empty($item['label'])): ?>
@@ -21,6 +20,7 @@ $pluginNav = Hooks::applyFilter('frontend.nav', []);
                 <?php endif; ?>
             <?php endforeach; ?>
         <?php endif; ?>
+        <a href="/about" <?= $currentPath === '/about' ? 'aria-current="page"' : '' ?>>About</a>
         <a href="/admin">Admin</a>
     </nav>
 </header>

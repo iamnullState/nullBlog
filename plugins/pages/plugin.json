@@ -1,0 +1,10 @@
+{
+    "slug": "pages",
+    "name": "Pages",
+    "version": "1.0.0",
+    "description": "Create and edit standalone custom pages with Markdown or Rich Text editing, optional site navigation links, and clean /p/{slug} URLs.",
+    "author": "nullBlog",
+    "namespace": "Plugins\\Pages\\",
+    "entry": "Plugins\\Pages\\PagesPlugin",
+    "requires_php": "8.4"
+}
